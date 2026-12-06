@@ -123,6 +123,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+#timerDisplay[data-urgent="true"] {
+  color: #ff9a83;
+  text-shadow: 0 0 10px rgba(255, 121, 94, 0.42);
+}
+
 .hud-score-panel {
   min-height: 60px;
   padding: 4px 8px;

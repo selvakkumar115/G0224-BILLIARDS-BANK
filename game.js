@@ -80,15 +80,15 @@ const LEVEL_CONFIGS = {
   2: {
     title: "MOVING GEOMETRY",
     instructions:
-      "Pocket all 6 targets. Time your shots and bank around the two moving bumpers.",
-    timerSeconds: 105,
+      "Pocket all 6 targets in 1:15. Find precise bank angles around both moving bumpers.",
+    timerSeconds: 75,
     targetBalls: [
-      { type: "target", number: 1, layoutX: 0.72, layoutY: 0.29, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
-      { type: "target", number: 2, layoutX: 0.84, layoutY: 0.29, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
-      { type: "target", number: 3, layoutX: 0.72, layoutY: 0.5, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
-      { type: "target", number: 4, layoutX: 0.84, layoutY: 0.5, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
-      { type: "target", number: 5, layoutX: 0.72, layoutY: 0.71, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
-      { type: "target", number: 6, layoutX: 0.84, layoutY: 0.71, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" }
+      { type: "target", number: 1, layoutX: 0.86, layoutY: 0.17, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, layoutX: 0.89, layoutY: 0.46, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 3, layoutX: 0.84, layoutY: 0.77, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 4, layoutX: 0.69, layoutY: 0.24, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 5, layoutX: 0.72, layoutY: 0.51, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+      { type: "target", number: 6, layoutX: 0.69, layoutY: 0.79, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" }
     ],
     obstacles: [
       { xRatio: 0.45, yRatio: 0.43, amplitudeRatio: 0.035, frequency: 0.72, phase: 0 },
@@ -1217,6 +1217,8 @@ function render(timestamp) {
 
 function updateTimerDisplay() {
   const displayedSeconds = Math.ceil(remainingSeconds);
+  timerDisplay.dataset.urgent =
+    currentLevel === 2 && remainingSeconds <= 15 ? "true" : "false";
   const minutes = Math.floor(displayedSeconds / 60);
   const seconds = displayedSeconds % 60;
   const timerText =
@@ -1294,8 +1296,7 @@ function setGameState(state) {
     powerHint.textContent = "Game paused";
   } else if (state === "WIN") {
     overlayKicker.textContent = `LEVEL ${currentLevel} COMPLETE`;
-    overlayTitle.textContent =
-      currentLevel === 1 ? "LEVEL COMPLETE" : "LEVEL 2 COMPLETE";
+    overlayTitle.textContent = "LEVEL COMPLETE";
     overlayMessage.textContent =
       `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
   } else if (state === "GAME OVER") {

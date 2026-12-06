@@ -123,6 +123,31 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-score-panel {
+  min-height: 60px;
+  padding: 4px 8px;
+}
+
+.target-progress {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.47rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.target-progress strong {
+  color: var(--text);
+  font-size: 0.57rem;
+  letter-spacing: 0;
+}
+
 .power-control {
   display: grid;
   gap: 7px;
@@ -177,11 +202,17 @@ body {
   transition: width 55ms linear;
 }
 
-.status-badge {
+.game-state-controls {
   position: absolute;
   top: 12px;
   right: 12px;
   z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-badge {
   min-width: 74px;
   padding: 8px 10px;
   border: 1px solid rgba(215, 189, 114, 0.38);
@@ -193,6 +224,35 @@ body {
   letter-spacing: 0.12em;
   text-align: center;
   pointer-events: none;
+}
+
+.pause-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(215, 189, 114, 0.52);
+  border-radius: 999px;
+  color: var(--text);
+  background: rgba(3, 18, 13, 0.86);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.pause-button:hover {
+  border-color: var(--gold);
+  background: rgba(17, 58, 41, 0.96);
+}
+
+.pause-button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.pause-button[hidden],
+.start-button[hidden] {
+  display: none;
 }
 
 .canvas-frame {
@@ -325,6 +385,10 @@ body {
     min-height: 44px;
   }
 
+  .hud-score-panel {
+    min-height: 60px;
+  }
+
   .status-badge {
     min-width: 62px;
   }
@@ -347,6 +411,10 @@ body {
     min-width: 48px;
   }
 
+  .hud-score-panel {
+    min-height: 60px;
+  }
+
   .hud-panel strong {
     font-size: 0.72rem;
   }
@@ -359,7 +427,5 @@ body {
     display: block;
     margin: 3px 0 0;
     font-size: 0.58rem;
-  }
-}
   }
 }

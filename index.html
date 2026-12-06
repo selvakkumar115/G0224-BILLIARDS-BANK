@@ -21,11 +21,15 @@
         </div>
         <div class="hud-panel">
           <span class="hud-label">TIME</span>
-          <strong id="timerDisplay">00:00</strong>
+          <strong id="timerDisplay">01:00</strong>
         </div>
-        <div class="hud-panel">
+        <div class="hud-panel hud-score-panel">
           <span class="hud-label">SCORE</span>
           <strong id="scoreDisplay">0000</strong>
+          <span class="target-progress">
+            <span class="target-progress-label">TARGETS LEFT</span>
+            <strong id="targetCounter" aria-live="polite">10</strong>
+          </span>
         </div>
       </div>
     </header>
@@ -56,15 +60,18 @@
         Your browser does not support the HTML5 Canvas element.
       </canvas>
       <div class="table-overlay" id="tableOverlay">
-        <p class="overlay-kicker">G0224 CHAMPIONSHIP</p>
-        <h2>BILLIARDS BANK</h2>
-        <p class="overlay-copy">Precision. Angles. Control.</p>
+        <p class="overlay-kicker" id="overlayKicker">G0224 CHAMPIONSHIP</p>
+        <h2 id="overlayTitle">BILLIARDS BANK</h2>
+        <p class="overlay-copy" id="overlayMessage">Precision. Angles. Control.</p>
         <button class="start-button" id="startButton" type="button" aria-pressed="false">
           <span>START GAME</span>
           <span class="start-arrow" aria-hidden="true">&#8594;</span>
         </button>
       </div>
-      <span class="status-badge" id="statusBadge" aria-live="polite">READY</span>
+      <div class="game-state-controls">
+        <span class="status-badge" id="statusBadge" aria-live="polite">READY</span>
+        <button class="pause-button" id="pauseButton" type="button" hidden>PAUSE</button>
+      </div>
     </section>
   </main>
 

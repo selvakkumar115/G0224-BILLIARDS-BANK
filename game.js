@@ -3,11 +3,16 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const statusBadge = document.getElementById("statusBadge");
+const pauseButton = document.getElementById("pauseButton");
 const startButton = document.getElementById("startButton");
 const tableOverlay = document.getElementById("tableOverlay");
+const overlayKicker = document.getElementById("overlayKicker");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayMessage = document.getElementById("overlayMessage");
 const levelDisplay = document.getElementById("levelDisplay");
 const timerDisplay = document.getElementById("timerDisplay");
 const scoreDisplay = document.getElementById("scoreDisplay");
+const targetCounter = document.getElementById("targetCounter");
 const powerMeter = document.getElementById("powerMeter");
 const powerFill = document.getElementById("powerFill");
 const powerValue = document.getElementById("powerValue");
@@ -16,9 +21,11 @@ const powerHint = document.getElementById("powerHint");
 let canvasWidth = 0;
 let canvasHeight = 0;
 let animationFrameId = null;
-let gameStarted = false;
-let elapsedSeconds = 0;
-let lastTimerSecond = null;
+let gameState = "READY";
+const COUNTDOWN_DURATION_SECONDS = 60;
+let remainingSeconds = COUNTDOWN_DURATION_SECONDS;
+let lastTimerTime = null;
+let lastTimerText = null;
 let lastFrameTime = null;
 let ballsInitialized = false;
 let powerDragging = false;
@@ -52,6 +59,10 @@ const balls = [
   { type: "target", number: 9, rackColumn: 3, rackRow: 2, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09", stripe: true },
   { type: "target", number: 10, rackColumn: 3, rackRow: 3, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70", stripe: true }
 ];
+const totalTargetCount = balls.filter((ball) => ball.type === "target").length;
+const POINTS_PER_TARGET = 100;
+let score = 0;
+let targetsPocketed = 0;
 
 function resizeCanvas() {
   const previousPlayArea = ballsInitialized ? getPlayArea() : null;
@@ -222,29 +233,27 @@ function drawFrame() {
   context.strokeRect(innerX + 1, innerY + 1, innerWidth - 2, innerHeight - 2);
   context.restore();
 
-  const pocketRadius = Math.max(10, Math.min(21, table.width * 0.019));
-  const pocketPositions = [
-    [innerX, innerY],
-    [innerX + innerWidth / 2, innerY],
-    [innerX + innerWidth, innerY],
-    [innerX, innerY + innerHeight],
-    [innerX + innerWidth / 2, innerY + innerHeight],
-    [innerX + innerWidth, innerY + innerHeight]
-  ];
-
-  for (const [x, y] of pocketPositions) {
+  const pocketGeometry = getPocketGeometry();
+  for (const { x, y } of pocketGeometry.positions) {
     context.save();
     context.shadowColor = "rgba(0, 0, 0, 0.9)";
-    context.shadowBlur = pocketRadius * 0.7;
-    const pocketGradient = context.createRadialGradient(x - pocketRadius * 0.25, y - pocketRadius * 0.25, 1, x, y, pocketRadius);
+    context.shadowBlur = pocketGeometry.radius * 0.7;
+    const pocketGradient = context.createRadialGradient(
+      x - pocketGeometry.radius * 0.25,
+      y - pocketGeometry.radius * 0.25,
+      1,
+      x,
+      y,
+      pocketGeometry.radius
+    );
     pocketGradient.addColorStop(0, "#000");
     pocketGradient.addColorStop(0.72, "#020806");
     pocketGradient.addColorStop(1, "#1d1710");
     context.beginPath();
-    context.arc(x, y, pocketRadius, 0, Math.PI * 2);
+    context.arc(x, y, pocketGeometry.radius, 0, Math.PI * 2);
     context.fillStyle = pocketGradient;
     context.fill();
-    context.lineWidth = Math.max(2, pocketRadius * 0.12);
+    context.lineWidth = Math.max(2, pocketGeometry.radius * 0.12);
     context.strokeStyle = "#8f7951";
     context.stroke();
     context.restore();
@@ -265,6 +274,27 @@ function getPlayArea() {
     y: innerY + cushionWidth,
     width: innerWidth - cushionWidth * 2,
     height: innerHeight - cushionWidth * 2
+  };
+}
+
+function getPocketGeometry() {
+  const table = getTableLayout();
+  const playArea = getPlayArea();
+  const radius = Math.max(10, Math.min(21, table.width * 0.019));
+
+  return {
+    radius,
+    openingHalfWidth: radius * 1.15,
+    captureRadius: radius * 1.25,
+    positions: [
+      { x: playArea.x, y: playArea.y },
+      { x: playArea.x + playArea.width / 2, y: playArea.y },
+      { x: playArea.x + playArea.width, y: playArea.y },
+      { x: playArea.x, y: playArea.y + playArea.height },
+      { x: playArea.x + playArea.width / 2, y: playArea.y + playArea.height },
+      { x: playArea.x + playArea.width, y: playArea.y + playArea.height }
+    ],
+    playArea
   };
 }
 
@@ -317,26 +347,118 @@ function resizeBalls(previousPlayArea, nextPlayArea) {
   }
 }
 
-function constrainBall(ball, playArea, reflect) {
+function isPocketMouth(ball, wall, pocketGeometry) {
+  if (ball.type !== "target" || !pocketGeometry) {
+    return false;
+  }
+
+  const openingHalfWidth = Math.max(
+    pocketGeometry.openingHalfWidth,
+    ball.radius * 1.2
+  );
+  return pocketGeometry.positions.some((pocket) => {
+    const isMatchingWall =
+      (wall === "left" && Math.abs(pocket.x - pocketGeometry.playArea.x) < 0.1) ||
+      (wall === "right" && Math.abs(pocket.x - (pocketGeometry.playArea.x + pocketGeometry.playArea.width)) < 0.1) ||
+      (wall === "top" && Math.abs(pocket.y - pocketGeometry.playArea.y) < 0.1) ||
+      (wall === "bottom" && Math.abs(pocket.y - (pocketGeometry.playArea.y + pocketGeometry.playArea.height)) < 0.1);
+    const alongWallDistance =
+      wall === "left" || wall === "right"
+        ? Math.abs(ball.y - pocket.y)
+        : Math.abs(ball.x - pocket.x);
+    return isMatchingWall && alongWallDistance <= openingHalfWidth;
+  });
+}
+
+function isTargetPocketed(ball, pocketGeometry) {
+  if (ball.type !== "target") {
+    return false;
+  }
+
+  const { playArea, positions } = pocketGeometry;
+  const captureRadius = Math.max(pocketGeometry.captureRadius, ball.radius * 1.55);
+  const openingHalfWidth = Math.max(
+    pocketGeometry.openingHalfWidth,
+    ball.radius * 1.2
+  );
+  const captureRadiusSquared = captureRadius * captureRadius;
+  const crossedPocketMouth = (pocket, wall) => {
+    const isMatchingWall =
+      (wall === "left" && Math.abs(pocket.x - playArea.x) < 0.1) ||
+      (wall === "right" && Math.abs(pocket.x - (playArea.x + playArea.width)) < 0.1) ||
+      (wall === "top" && Math.abs(pocket.y - playArea.y) < 0.1) ||
+      (wall === "bottom" && Math.abs(pocket.y - (playArea.y + playArea.height)) < 0.1);
+    const crossedEdge =
+      (wall === "left" && ball.x < playArea.x) ||
+      (wall === "right" && ball.x > playArea.x + playArea.width) ||
+      (wall === "top" && ball.y < playArea.y) ||
+      (wall === "bottom" && ball.y > playArea.y + playArea.height);
+    const alongWallDistance =
+      wall === "left" || wall === "right"
+        ? Math.abs(ball.y - pocket.y)
+        : Math.abs(ball.x - pocket.x);
+    return isMatchingWall && crossedEdge && alongWallDistance <= openingHalfWidth;
+  };
+
+  return positions.some((pocket) => {
+    const dx = ball.x - pocket.x;
+    const dy = ball.y - pocket.y;
+    if (dx * dx + dy * dy <= captureRadiusSquared) {
+      return true;
+    }
+
+    return (
+      crossedPocketMouth(pocket, "left") ||
+      crossedPocketMouth(pocket, "right") ||
+      crossedPocketMouth(pocket, "top") ||
+      crossedPocketMouth(pocket, "bottom")
+    );
+  });
+}
+
+function awardTargetPoints(ball) {
+  if (ball.type !== "target") {
+    return;
+  }
+
+  score += POINTS_PER_TARGET;
+  targetsPocketed += 1;
+  scoreDisplay.textContent = String(score).padStart(4, "0");
+  targetCounter.textContent = String(Math.max(0, totalTargetCount - targetsPocketed));
+
+  if (targetsPocketed >= totalTargetCount && gameState === "PLAYING") {
+    finishGame("WIN");
+  }
+}
+
+function constrainBall(ball, playArea, reflect, pocketGeometry) {
   const left = playArea.x + ball.radius;
   const right = playArea.x + playArea.width - ball.radius;
   const top = playArea.y + ball.radius;
   const bottom = playArea.y + playArea.height - ball.radius;
 
   if (ball.x < left) {
-    ball.x = left;
-    if (reflect && ball.vx < 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+    if (!isPocketMouth(ball, "left", pocketGeometry)) {
+      ball.x = left;
+      if (reflect && ball.vx < 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+    }
   } else if (ball.x > right) {
-    ball.x = right;
-    if (reflect && ball.vx > 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+    if (!isPocketMouth(ball, "right", pocketGeometry)) {
+      ball.x = right;
+      if (reflect && ball.vx > 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+    }
   }
 
   if (ball.y < top) {
-    ball.y = top;
-    if (reflect && ball.vy < 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+    if (!isPocketMouth(ball, "top", pocketGeometry)) {
+      ball.y = top;
+      if (reflect && ball.vy < 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+    }
   } else if (ball.y > bottom) {
-    ball.y = bottom;
-    if (reflect && ball.vy > 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+    if (!isPocketMouth(ball, "bottom", pocketGeometry)) {
+      ball.y = bottom;
+      if (reflect && ball.vy > 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+    }
   }
 }
 
@@ -388,6 +510,7 @@ function updatePhysics(deltaSeconds) {
   }
 
   const playArea = getPlayArea();
+  const pocketGeometry = getPocketGeometry();
   const fastestBall = balls.reduce(
     (fastest, ball) => Math.max(fastest, Math.hypot(ball.vx, ball.vy)),
     0
@@ -400,16 +523,27 @@ function updatePhysics(deltaSeconds) {
   const stepSeconds = deltaSeconds / substepCount;
 
   for (let step = 0; step < substepCount; step += 1) {
-    for (const ball of balls) {
+    for (let ballIndex = balls.length - 1; ballIndex >= 0; ballIndex -= 1) {
+      const ball = balls[ballIndex];
       ball.x += ball.vx * stepSeconds;
       ball.y += ball.vy * stepSeconds;
-      constrainBall(ball, playArea, true);
+
+      if (isTargetPocketed(ball, pocketGeometry)) {
+        balls.splice(ballIndex, 1);
+        awardTargetPoints(ball);
+        if (gameState !== "PLAYING") {
+          return;
+        }
+        continue;
+      }
+
+      constrainBall(ball, playArea, true, pocketGeometry);
     }
 
     resolveBallCollisions();
 
     for (const ball of balls) {
-      constrainBall(ball, playArea, true);
+      constrainBall(ball, playArea, true, pocketGeometry);
       const speed = Math.hypot(ball.vx, ball.vy);
       if (speed <= STOP_SPEED || speed <= ROLLING_FRICTION * stepSeconds) {
         ball.vx = 0;
@@ -426,7 +560,7 @@ function updatePhysics(deltaSeconds) {
 }
 
 function updateAim(event) {
-  if (!gameStarted) {
+  if (gameState !== "PLAYING") {
     return;
   }
 
@@ -501,7 +635,7 @@ function handlePointerMove(event) {
 }
 
 function handlePointerDown(event) {
-  if (event.button !== 0 || !gameStarted || powerDragging) {
+  if (event.button !== 0 || gameState !== "PLAYING" || powerDragging) {
     return;
   }
 
@@ -651,7 +785,7 @@ function getAimEndpoint(cueBall, playArea, directionX, directionY) {
 }
 
 function drawAimGuideline() {
-  if (!gameStarted || !aimState.active) {
+  if (gameState !== "PLAYING" || !aimState.active) {
     return;
   }
 
@@ -802,16 +936,23 @@ function render(timestamp) {
   let deltaSeconds = 0;
   if (lastFrameTime !== null) {
     deltaSeconds = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
-    updatePhysics(deltaSeconds);
   }
   lastFrameTime = timestamp;
+
+  if (gameState === "PLAYING") {
+    updateCountdown(timestamp);
+    if (gameState === "PLAYING") {
+      updatePhysics(deltaSeconds);
+    }
+  }
+
   updateAimSmoothing(deltaSeconds);
 
   drawBackground();
   drawFrame();
   drawBalls();
   drawAimGuideline();
-  if (gameStarted && !powerDragging) {
+  if (gameState === "PLAYING" && !powerDragging) {
     if (hasShot) {
       powerHint.textContent = areBallsMoving()
         ? "Shot taken - wait for the balls to stop"
@@ -822,38 +963,125 @@ function render(timestamp) {
         : "Aim, drag to set power, then release to shoot";
     }
   }
-  if (gameStarted) {
-    const elapsedWholeSeconds = Math.floor((timestamp - lastTimerSecond) / 1000);
-    if (elapsedWholeSeconds >= 1) {
-      elapsedSeconds += elapsedWholeSeconds;
-      lastTimerSecond += elapsedWholeSeconds * 1000;
-      updateTimer();
-    }
-  }
   animationFrameId = window.requestAnimationFrame(render);
 }
 
-function updateTimer() {
-  const minutes = Math.floor(elapsedSeconds / 60);
-  const seconds = elapsedSeconds % 60;
-  timerDisplay.textContent =
+function updateTimerDisplay() {
+  const displayedSeconds = Math.ceil(remainingSeconds);
+  const minutes = Math.floor(displayedSeconds / 60);
+  const seconds = displayedSeconds % 60;
+  const timerText =
     `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  if (timerText !== lastTimerText) {
+    timerDisplay.textContent = timerText;
+    lastTimerText = timerText;
+  }
 }
 
-function startGame() {
-  if (gameStarted) {
+function updateCountdown(timestamp) {
+  if (gameState !== "PLAYING" || lastTimerTime === null) {
     return;
   }
 
-  gameStarted = true;
-  elapsedSeconds = 0;
-  lastTimerSecond = performance.now();
+  const elapsedSeconds = Math.max(0, (timestamp - lastTimerTime) / 1000);
+  lastTimerTime = timestamp;
+  remainingSeconds = Math.max(0, remainingSeconds - elapsedSeconds);
+  updateTimerDisplay();
+
+  if (remainingSeconds === 0) {
+    finishGame("GAME OVER");
+  }
+}
+
+function setGameState(state) {
+  gameState = state;
+  statusBadge.textContent = state;
+  statusBadge.dataset.state = state.toLowerCase().replace(" ", "-");
+  if (state !== "PLAYING") {
+    lastTimerTime = null;
+  }
+
+  const overlayVisible = state !== "PLAYING";
+  tableOverlay.classList.toggle("is-hidden", !overlayVisible);
+  pauseButton.hidden = state !== "PLAYING" && state !== "PAUSED";
+  pauseButton.textContent = state === "PAUSED" ? "RESUME" : "PAUSE";
+  pauseButton.setAttribute(
+    "aria-label",
+    state === "PAUSED" ? "Resume game" : "Pause game"
+  );
+  startButton.hidden = state !== "READY";
+
+  if (state !== "PLAYING") {
+    if (powerDragging) {
+      powerDragging = false;
+      setShotPower(0);
+      powerDragStartX = 0;
+      powerDragStartY = 0;
+    }
+  }
+
+  if (state === "READY") {
+    overlayKicker.textContent = "G0224 CHAMPIONSHIP";
+    overlayTitle.textContent = "BILLIARDS BANK";
+    overlayMessage.textContent = "Precision. Angles. Control.";
+  } else if (state === "PAUSED") {
+    overlayKicker.textContent = "SESSION PAUSED";
+    overlayTitle.textContent = "PAUSED";
+    overlayMessage.textContent = "Resume when you are ready to continue.";
+    powerHint.textContent = "Game paused";
+  } else if (state === "WIN") {
+    overlayKicker.textContent = "CHAMPIONSHIP COMPLETE";
+    overlayTitle.textContent = "YOU WIN";
+    overlayMessage.textContent = `All targets cleared. Final score: ${score}.`;
+  } else if (state === "GAME OVER") {
+    overlayKicker.textContent = "TIME EXPIRED";
+    overlayTitle.textContent = "GAME OVER";
+    overlayMessage.textContent =
+      `Time ran out with ${totalTargetCount - targetsPocketed} targets remaining.`;
+  } else {
+    powerHint.textContent = areBallsMoving()
+      ? "Balls are moving - wait before shooting"
+      : "Aim, drag to set power, then release to shoot";
+  }
+}
+
+function startGame() {
+  if (gameState !== "READY") {
+    return;
+  }
+
+  remainingSeconds = COUNTDOWN_DURATION_SECONDS;
+  score = 0;
+  targetsPocketed = 0;
   levelDisplay.textContent = "01";
   scoreDisplay.textContent = "0000";
-  statusBadge.textContent = "STARTED";
+  targetCounter.textContent = String(totalTargetCount);
   startButton.setAttribute("aria-pressed", "true");
-  tableOverlay.classList.add("is-hidden");
-  updateTimer();
+  updateTimerDisplay();
+  lastTimerTime = performance.now();
+  setGameState("PLAYING");
+}
+
+function togglePause() {
+  if (gameState === "PLAYING") {
+    updateCountdown(performance.now());
+    if (gameState === "PLAYING") {
+      setGameState("PAUSED");
+    }
+  } else if (gameState === "PAUSED") {
+    lastTimerTime = performance.now();
+    setGameState("PLAYING");
+  }
+}
+
+function finishGame(state) {
+  if (gameState !== "PLAYING") {
+    return;
+  }
+
+  aimState.active = false;
+  setShotPower(0);
+  setGameState(state);
 }
 
 function initialize() {
@@ -862,6 +1090,9 @@ function initialize() {
   }
 
   resizeCanvas();
+  updateTimerDisplay();
+  targetCounter.textContent = String(totalTargetCount);
+  setGameState("READY");
   window.addEventListener("resize", resizeCanvas);
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerdown", handlePointerDown);
@@ -873,6 +1104,7 @@ function initialize() {
     }
   });
   startButton.addEventListener("click", startGame);
+  pauseButton.addEventListener("click", togglePause);
   animationFrameId = window.requestAnimationFrame(render);
 }
 

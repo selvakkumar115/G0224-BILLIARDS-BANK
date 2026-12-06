@@ -22,6 +22,7 @@ const startButtonLabel = document.getElementById("startButtonLabel");
 const restartButtonLabel = document.getElementById("restartButtonLabel");
 const playLevelTwoButton = document.getElementById("playLevelTwoButton");
 const playLevelOneButton = document.getElementById("playLevelOneButton");
+const playLevelThreeButton = document.getElementById("playLevelThreeButton");
 
 let canvasWidth = 0;
 let canvasHeight = 0;
@@ -94,6 +95,27 @@ const LEVEL_CONFIGS = {
       { xRatio: 0.45, yRatio: 0.43, amplitudeRatio: 0.035, frequency: 0.72, phase: 0 },
       { xRatio: 0.55, yRatio: 0.57, amplitudeRatio: 0.035, frequency: 0.72, phase: Math.PI }
     ]
+  },
+  3: {
+    title: "ADVANCED BANK SHOTS",
+    instructions:
+      "Pocket all 8 targets in 1:05. Find bank angles around the three fixed bumpers.",
+    timerSeconds: 65,
+    targetBalls: [
+      { type: "target", number: 1, layoutX: 0.88, layoutY: 0.16, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, layoutX: 0.87, layoutY: 0.37, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 3, layoutX: 0.89, layoutY: 0.59, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 4, layoutX: 0.86, layoutY: 0.82, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 5, layoutX: 0.72, layoutY: 0.25, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+      { type: "target", number: 6, layoutX: 0.74, layoutY: 0.47, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
+      { type: "target", number: 7, layoutX: 0.72, layoutY: 0.68, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
+      { type: "target", number: 8, layoutX: 0.74, layoutY: 0.85, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" }
+    ],
+    obstacles: [
+      { xRatio: 0.41, yRatio: 0.34, amplitudeRatio: 0, frequency: 0, phase: 0 },
+      { xRatio: 0.52, yRatio: 0.51, amplitudeRatio: 0, frequency: 0, phase: 0 },
+      { xRatio: 0.63, yRatio: 0.68, amplitudeRatio: 0, frequency: 0, phase: 0 }
+    ]
   }
 };
 const balls = [
@@ -105,7 +127,9 @@ let totalTargetCount = LEVEL_CONFIGS[1].targetBalls.length;
 const obstacles = [];
 let obstacleElapsedSeconds = 0;
 const LEVEL2_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-2-unlocked";
+const LEVEL3_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-3-unlocked";
 let level2Unlocked = readLevelTwoUnlock();
+let level3Unlocked = readLevelThreeUnlock();
 const POINTS_PER_TARGET = 100;
 let score = 0;
 let targetsPocketed = 0;
@@ -115,6 +139,15 @@ function readLevelTwoUnlock() {
     return window.localStorage.getItem(LEVEL2_UNLOCK_STORAGE_KEY) === "true";
   } catch (error) {
     console.warn("Unable to read the Level 2 unlock state from storage.", error);
+    return false;
+  }
+}
+
+function readLevelThreeUnlock() {
+  try {
+    return window.localStorage.getItem(LEVEL3_UNLOCK_STORAGE_KEY) === "true";
+  } catch (error) {
+    console.warn("Unable to read the Level 3 unlock state from storage.", error);
     return false;
   }
 }
@@ -129,6 +162,19 @@ function unlockLevelTwo() {
     window.localStorage.setItem(LEVEL2_UNLOCK_STORAGE_KEY, "true");
   } catch (error) {
     console.warn("Unable to save the Level 2 unlock state.", error);
+  }
+}
+
+function unlockLevelThree() {
+  if (level3Unlocked) {
+    return;
+  }
+
+  level3Unlocked = true;
+  try {
+    window.localStorage.setItem(LEVEL3_UNLOCK_STORAGE_KEY, "true");
+  } catch (error) {
+    console.warn("Unable to save the Level 3 unlock state.", error);
   }
 }
 
@@ -542,6 +588,8 @@ function awardTargetPoints(ball) {
   if (targetsPocketed >= totalTargetCount && gameState === "PLAYING") {
     if (currentLevel === 1) {
       unlockLevelTwo();
+    } else if (currentLevel === 2) {
+      unlockLevelThree();
     }
     finishGame("WIN");
   }
@@ -1201,7 +1249,9 @@ function render(timestamp) {
     if (hasShot) {
       powerHint.textContent = areBallsMoving()
         ? currentLevel === 2
-          ? "Shot taken - wait for the balls and bumpers"
+          ? "Shot taken - wait for the balls and moving bumpers"
+          : currentLevel === 3
+            ? "Shot taken - wait for the balls and obstacles"
           : "Shot taken - wait for the balls to stop"
         : "Balls stopped - aim for your next shot";
     } else {
@@ -1209,7 +1259,9 @@ function render(timestamp) {
         ? "Balls are moving - wait before shooting"
         : currentLevel === 2
           ? "Time your bank shot around the moving bumpers"
-          : "Aim, drag to set power, then release to shoot";
+          : currentLevel === 3
+            ? "Bank around the fixed bumpers to reach the targets"
+            : "Aim, drag to set power, then release to shoot";
     }
   }
   animationFrameId = window.requestAnimationFrame(render);
@@ -1266,9 +1318,11 @@ function setGameState(state) {
   startButton.hidden = state !== "READY";
   restartButton.hidden = state !== "WIN" && state !== "GAME OVER";
   playLevelTwoButton.hidden =
-    !level2Unlocked || !canChooseLevel || currentLevel !== 1;
+    !level2Unlocked || !canChooseLevel || currentLevel === 2;
   playLevelOneButton.hidden =
-    !level2Unlocked || !canChooseLevel || currentLevel !== 2;
+    !level2Unlocked || !canChooseLevel || currentLevel === 1;
+  playLevelThreeButton.hidden =
+    !level3Unlocked || !canChooseLevel || currentLevel === 3;
   startButtonLabel.textContent = `START LEVEL ${currentLevel}`;
   if (state === "WIN") {
     restartButtonLabel.textContent = `REPLAY LEVEL ${currentLevel}`;
@@ -1309,7 +1363,9 @@ function setGameState(state) {
       ? "Balls are moving - wait before shooting"
       : currentLevel === 2
         ? "Time your bank shot around the moving bumpers"
-        : "Aim, drag to set power, then release to shoot";
+        : currentLevel === 3
+          ? "Bank around the fixed bumpers to reach the targets"
+          : "Aim, drag to set power, then release to shoot";
   }
 }
 
@@ -1347,6 +1403,7 @@ function selectLevel(level) {
   if (
     (gameState !== "READY" && gameState !== "WIN" && gameState !== "GAME OVER") ||
     (level === 2 && !level2Unlocked) ||
+    (level === 3 && !level3Unlocked) ||
     !LEVEL_CONFIGS[level]
   ) {
     return;
@@ -1422,6 +1479,7 @@ function initialize() {
   restartButton.addEventListener("click", restartSelectedLevel);
   playLevelTwoButton.addEventListener("click", () => selectLevel(2));
   playLevelOneButton.addEventListener("click", () => selectLevel(1));
+  playLevelThreeButton.addEventListener("click", () => selectLevel(3));
   pauseButton.addEventListener("click", togglePause);
   animationFrameId = window.requestAnimationFrame(render);
 }

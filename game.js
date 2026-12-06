@@ -99,22 +99,22 @@ const LEVEL_CONFIGS = {
   3: {
     title: "ADVANCED BANK SHOTS",
     instructions:
-      "Pocket all 8 targets in 1:05. Find bank angles around the three fixed bumpers.",
+      "Pocket all 8 targets in 1:05. Find bank angles around three moving bumpers.",
     timerSeconds: 65,
     targetBalls: [
-      { type: "target", number: 1, layoutX: 0.88, layoutY: 0.16, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
-      { type: "target", number: 2, layoutX: 0.87, layoutY: 0.37, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 1, layoutX: 0.89, layoutY: 0.14, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, layoutX: 0.90, layoutY: 0.38, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
       { type: "target", number: 3, layoutX: 0.89, layoutY: 0.59, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
-      { type: "target", number: 4, layoutX: 0.86, layoutY: 0.82, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 4, layoutX: 0.89, layoutY: 0.86, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
       { type: "target", number: 5, layoutX: 0.72, layoutY: 0.25, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
-      { type: "target", number: 6, layoutX: 0.74, layoutY: 0.47, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
+      { type: "target", number: 6, layoutX: 0.76, layoutY: 0.46, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
       { type: "target", number: 7, layoutX: 0.72, layoutY: 0.68, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
-      { type: "target", number: 8, layoutX: 0.74, layoutY: 0.85, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" }
+      { type: "target", number: 8, layoutX: 0.76, layoutY: 0.84, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" }
     ],
     obstacles: [
-      { xRatio: 0.41, yRatio: 0.34, amplitudeRatio: 0, frequency: 0, phase: 0 },
-      { xRatio: 0.52, yRatio: 0.51, amplitudeRatio: 0, frequency: 0, phase: 0 },
-      { xRatio: 0.63, yRatio: 0.68, amplitudeRatio: 0, frequency: 0, phase: 0 }
+      { xRatio: 0.41, yRatio: 0.34, amplitudeRatio: 0.025, frequency: 0.62, phase: 0 },
+      { xRatio: 0.52, yRatio: 0.51, amplitudeRatio: 0.025, frequency: 0.62, phase: Math.PI },
+      { xRatio: 0.63, yRatio: 0.68, amplitudeRatio: 0.025, frequency: 0.48, phase: Math.PI / 2 }
     ]
   }
 };

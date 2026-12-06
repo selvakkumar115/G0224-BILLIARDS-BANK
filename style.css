@@ -250,12 +250,17 @@ body {
   font-weight: 800;
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+  transition:
+    color 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
 }
 
 .pause-button:hover {
   border-color: var(--gold);
   background: rgba(17, 58, 41, 0.96);
+  transform: translateY(-1px);
 }
 
 .pause-button:focus-visible {

@@ -10,17 +10,40 @@
 <body>
   <main class="game-shell" aria-label="Billiards Bank game">
     <header class="game-header">
-      <div>
+      <div class="brand">
         <p class="game-id">G0224</p>
         <h1>BILLIARDS BANK</h1>
       </div>
-      <span class="status-badge" id="statusBadge" aria-live="polite">READY</span>
+      <div class="hud" aria-label="Game information">
+        <div class="hud-panel">
+          <span class="hud-label">LEVEL</span>
+          <strong id="levelDisplay">01</strong>
+        </div>
+        <div class="hud-panel">
+          <span class="hud-label">TIME</span>
+          <strong id="timerDisplay">00:00</strong>
+        </div>
+        <div class="hud-panel">
+          <span class="hud-label">SCORE</span>
+          <strong id="scoreDisplay">0000</strong>
+        </div>
+      </div>
     </header>
 
     <section class="canvas-frame" aria-label="Game screen">
       <canvas id="gameCanvas">
         Your browser does not support the HTML5 Canvas element.
       </canvas>
+      <div class="table-overlay" id="tableOverlay">
+        <p class="overlay-kicker">G0224 CHAMPIONSHIP</p>
+        <h2>BILLIARDS BANK</h2>
+        <p class="overlay-copy">Precision. Angles. Control.</p>
+        <button class="start-button" id="startButton" type="button" aria-pressed="false">
+          <span>START GAME</span>
+          <span class="start-arrow" aria-hidden="true">&#8594;</span>
+        </button>
+      </div>
+      <span class="status-badge" id="statusBadge" aria-live="polite">READY</span>
     </section>
   </main>
 

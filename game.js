@@ -3,10 +3,18 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const statusBadge = document.getElementById("statusBadge");
+const startButton = document.getElementById("startButton");
+const tableOverlay = document.getElementById("tableOverlay");
+const levelDisplay = document.getElementById("levelDisplay");
+const timerDisplay = document.getElementById("timerDisplay");
+const scoreDisplay = document.getElementById("scoreDisplay");
 
 let canvasWidth = 0;
 let canvasHeight = 0;
 let animationFrameId = null;
+let gameStarted = false;
+let elapsedSeconds = 0;
+let lastTimerSecond = null;
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -45,24 +53,74 @@ function drawBackground() {
 
 function drawFrame() {
   const inset = 18;
+  const railWidth = Math.min(34, canvasWidth * 0.045);
   context.save();
-  context.strokeStyle = "rgba(215, 189, 114, 0.46)";
+  context.fillStyle = "#4a2d1e";
+  context.fillRect(inset - railWidth, inset - railWidth, canvasWidth - (inset - railWidth) * 2, canvasHeight - (inset - railWidth) * 2);
+  context.fillStyle = "#17392b";
+  context.fillRect(inset - railWidth + 5, inset - railWidth + 5, canvasWidth - (inset - railWidth + 5) * 2, canvasHeight - (inset - railWidth + 5) * 2);
+  context.strokeStyle = "rgba(215, 189, 114, 0.52)";
   context.lineWidth = 2;
-  context.setLineDash([8, 10]);
-  context.strokeRect(
-    inset,
-    inset,
-    Math.max(0, canvasWidth - inset * 2),
-    Math.max(0, canvasHeight - inset * 2)
-  );
+  context.strokeRect(inset - 2, inset - 2, canvasWidth - (inset - 2) * 2, canvasHeight - (inset - 2) * 2);
+
+  const pocketRadius = Math.max(10, Math.min(18, canvasWidth * 0.018));
+  const pocketPositions = [
+    [inset, inset],
+    [canvasWidth / 2, inset],
+    [canvasWidth - inset, inset],
+    [inset, canvasHeight - inset],
+    [canvasWidth / 2, canvasHeight - inset],
+    [canvasWidth - inset, canvasHeight - inset]
+  ];
+
+  for (const [x, y] of pocketPositions) {
+    const pocketGradient = context.createRadialGradient(x, y, 2, x, y, pocketRadius);
+    pocketGradient.addColorStop(0, "#020503");
+    pocketGradient.addColorStop(0.72, "#06130d");
+    pocketGradient.addColorStop(1, "#2d2418");
+    context.beginPath();
+    context.arc(x, y, pocketRadius, 0, Math.PI * 2);
+    context.fillStyle = pocketGradient;
+    context.fill();
+  }
   context.restore();
 }
 
 function render(timestamp) {
   drawBackground();
   drawFrame();
-  statusBadge.textContent = "READY";
+  if (gameStarted) {
+    const elapsedWholeSeconds = Math.floor((timestamp - lastTimerSecond) / 1000);
+    if (elapsedWholeSeconds >= 1) {
+      elapsedSeconds += elapsedWholeSeconds;
+      lastTimerSecond += elapsedWholeSeconds * 1000;
+      updateTimer();
+    }
+  }
   animationFrameId = window.requestAnimationFrame(render);
+}
+
+function updateTimer() {
+  const minutes = Math.floor(elapsedSeconds / 60);
+  const seconds = elapsedSeconds % 60;
+  timerDisplay.textContent =
+    `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function startGame() {
+  if (gameStarted) {
+    return;
+  }
+
+  gameStarted = true;
+  elapsedSeconds = 0;
+  lastTimerSecond = performance.now();
+  levelDisplay.textContent = "01";
+  scoreDisplay.textContent = "0000";
+  statusBadge.textContent = "STARTED";
+  startButton.setAttribute("aria-pressed", "true");
+  tableOverlay.classList.add("is-hidden");
+  updateTimer();
 }
 
 function initialize() {
@@ -72,6 +130,7 @@ function initialize() {
 
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
+  startButton.addEventListener("click", startGame);
   animationFrameId = window.requestAnimationFrame(render);
 }
 

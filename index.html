@@ -30,6 +30,27 @@
       </div>
     </header>
 
+    <section class="power-control" aria-label="Shot power control">
+      <div class="power-readout">
+        <div>
+          <strong class="power-title">SHOT POWER</strong>
+          <p id="powerHint">Aim, drag to set power, then release to shoot</p>
+        </div>
+        <strong class="power-value" id="powerValue">0%</strong>
+      </div>
+      <div
+        class="power-track"
+        id="powerMeter"
+        role="progressbar"
+        aria-label="Shot power"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <span class="power-fill" id="powerFill"></span>
+      </div>
+    </section>
+
     <section class="canvas-frame" aria-label="Game screen">
       <canvas id="gameCanvas">
         Your browser does not support the HTML5 Canvas element.

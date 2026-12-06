@@ -8,6 +8,10 @@ const tableOverlay = document.getElementById("tableOverlay");
 const levelDisplay = document.getElementById("levelDisplay");
 const timerDisplay = document.getElementById("timerDisplay");
 const scoreDisplay = document.getElementById("scoreDisplay");
+const powerMeter = document.getElementById("powerMeter");
+const powerFill = document.getElementById("powerFill");
+const powerValue = document.getElementById("powerValue");
+const powerHint = document.getElementById("powerHint");
 
 let canvasWidth = 0;
 let canvasHeight = 0;
@@ -17,6 +21,14 @@ let elapsedSeconds = 0;
 let lastTimerSecond = null;
 let lastFrameTime = null;
 let ballsInitialized = false;
+let powerDragging = false;
+let hasShot = false;
+let powerDragStartX = 0;
+let powerDragStartY = 0;
+let shotPower = 0;
+const MAX_POWER_DRAG = 150;
+const MIN_SHOT_POWER = 0.035;
+const MAX_SHOT_SPEED = 760;
 const aimState = {
   active: false,
   angle: 0,
@@ -451,6 +463,115 @@ function updateAim(event) {
   aimState.active = true;
 }
 
+function areBallsMoving() {
+  return balls.some((ball) => Math.hypot(ball.vx, ball.vy) > STOP_SPEED);
+}
+
+function setShotPower(power) {
+  shotPower = Math.max(0, Math.min(1, power));
+  const percentage = Math.round(shotPower * 100);
+  powerValue.textContent = `${percentage}%`;
+  powerFill.style.width = `${percentage}%`;
+  powerMeter.setAttribute("aria-valuenow", String(percentage));
+}
+
+function getPointerPosition(event) {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return null;
+  }
+
+  return {
+    x: (event.clientX - rect.left) * (canvasWidth / rect.width),
+    y: (event.clientY - rect.top) * (canvasHeight / rect.height)
+  };
+}
+
+function handlePointerMove(event) {
+  if (!powerDragging) {
+    updateAim(event);
+    return;
+  }
+
+  const distance = Math.hypot(
+    event.clientX - powerDragStartX,
+    event.clientY - powerDragStartY
+  );
+  setShotPower(distance / MAX_POWER_DRAG);
+}
+
+function handlePointerDown(event) {
+  if (event.button !== 0 || !gameStarted || powerDragging) {
+    return;
+  }
+
+  if (areBallsMoving()) {
+    powerHint.textContent = "Balls are moving - wait before shooting";
+    return;
+  }
+
+  const pointer = getPointerPosition(event);
+  const playArea = getPlayArea();
+  if (
+    !pointer ||
+    pointer.x < playArea.x ||
+    pointer.x > playArea.x + playArea.width ||
+    pointer.y < playArea.y ||
+    pointer.y > playArea.y + playArea.height
+  ) {
+    return;
+  }
+
+  updateAim(event);
+  if (!aimState.active) {
+    return;
+  }
+
+  aimState.angle = aimState.targetAngle;
+  powerDragging = true;
+  hasShot = false;
+  powerDragStartX = event.clientX;
+  powerDragStartY = event.clientY;
+  setShotPower(0);
+  powerHint.textContent = "Drag farther to increase shot power";
+  canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+}
+
+function handlePointerUp(event) {
+  if (!powerDragging) {
+    return;
+  }
+
+  handlePointerMove(event);
+  powerDragging = false;
+
+  if (shotPower >= MIN_SHOT_POWER && !areBallsMoving()) {
+    const cueBall = balls[0];
+    cueBall.vx = Math.cos(aimState.angle) * MAX_SHOT_SPEED * shotPower;
+    cueBall.vy = Math.sin(aimState.angle) * MAX_SHOT_SPEED * shotPower;
+    aimState.active = false;
+    hasShot = true;
+  } else {
+    setShotPower(0);
+  }
+
+  powerDragStartX = 0;
+  powerDragStartY = 0;
+}
+
+function handlePointerCancel() {
+  if (!powerDragging) {
+    return;
+  }
+
+  powerDragging = false;
+  setShotPower(0);
+  powerHint.textContent = "Shot cancelled";
+  powerDragStartX = 0;
+  powerDragStartY = 0;
+}
+
 function updateAimSmoothing(deltaSeconds) {
   if (!aimState.active || deltaSeconds <= 0) {
     return;
@@ -690,6 +811,17 @@ function render(timestamp) {
   drawFrame();
   drawBalls();
   drawAimGuideline();
+  if (gameStarted && !powerDragging) {
+    if (hasShot) {
+      powerHint.textContent = areBallsMoving()
+        ? "Shot taken - wait for the balls to stop"
+        : "Balls stopped - aim for your next shot";
+    } else {
+      powerHint.textContent = areBallsMoving()
+        ? "Balls are moving - wait before shooting"
+        : "Aim, drag to set power, then release to shoot";
+    }
+  }
   if (gameStarted) {
     const elapsedWholeSeconds = Math.floor((timestamp - lastTimerSecond) / 1000);
     if (elapsedWholeSeconds >= 1) {
@@ -731,9 +863,14 @@ function initialize() {
 
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
-  canvas.addEventListener("pointermove", updateAim);
+  canvas.addEventListener("pointermove", handlePointerMove);
+  canvas.addEventListener("pointerdown", handlePointerDown);
+  canvas.addEventListener("pointerup", handlePointerUp);
+  canvas.addEventListener("pointercancel", handlePointerCancel);
   canvas.addEventListener("pointerleave", () => {
-    aimState.active = false;
+    if (!powerDragging) {
+      aimState.active = false;
+    }
   });
   startButton.addEventListener("click", startGame);
   animationFrameId = window.requestAnimationFrame(render);

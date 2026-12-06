@@ -15,6 +15,19 @@ let animationFrameId = null;
 let gameStarted = false;
 let elapsedSeconds = 0;
 let lastTimerSecond = null;
+const balls = [
+  { type: "cue", x: 0, y: 0, radius: 0, baseColor: "#f8f6ec", highlightColor: "#ffffff", darkColor: "#b9b8b0" },
+  { type: "target", number: 1, rackColumn: 0, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+  { type: "target", number: 2, rackColumn: 1, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+  { type: "target", number: 3, rackColumn: 1, rackRow: 1, x: 0, y: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+  { type: "target", number: 4, rackColumn: 2, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+  { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+  { type: "target", number: 6, rackColumn: 2, rackRow: 2, x: 0, y: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
+  { type: "target", number: 7, rackColumn: 3, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
+  { type: "target", number: 8, rackColumn: 3, rackRow: 1, x: 0, y: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" },
+  { type: "target", number: 9, rackColumn: 3, rackRow: 2, x: 0, y: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09", stripe: true },
+  { type: "target", number: 10, rackColumn: 3, rackRow: 3, x: 0, y: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70", stripe: true }
+];
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -206,9 +219,142 @@ function drawFrame() {
   }
 }
 
+function getPlayArea() {
+  const table = getTableLayout();
+  const railWidth = Math.max(14, Math.min(34, table.width * 0.038));
+  const cushionWidth = railWidth * 0.46;
+  const innerX = table.x + railWidth;
+  const innerY = table.y + railWidth;
+  const innerWidth = table.width - railWidth * 2;
+  const innerHeight = table.height - railWidth * 2;
+
+  return {
+    x: innerX + cushionWidth,
+    y: innerY + cushionWidth,
+    width: innerWidth - cushionWidth * 2,
+    height: innerHeight - cushionWidth * 2
+  };
+}
+
+function layoutBalls() {
+  const playArea = getPlayArea();
+  const radius = Math.max(5, Math.min(18, playArea.height * 0.042, playArea.width * 0.022));
+  const rackStartX = playArea.x + playArea.width * 0.66;
+  const rackCenterY = playArea.y + playArea.height * 0.5;
+  const rackSpacing = radius * 2.08;
+  const minX = playArea.x + radius * 2.1;
+  const maxX = playArea.x + playArea.width - radius * 2.1;
+  const minY = playArea.y + radius * 2.1;
+  const maxY = playArea.y + playArea.height - radius * 2.1;
+
+  for (const ball of balls) {
+    ball.radius = radius;
+    if (ball.type === "cue") {
+      ball.x = playArea.x + playArea.width * 0.25;
+      ball.y = rackCenterY;
+    } else {
+      ball.x = rackStartX + ball.rackColumn * rackSpacing;
+      ball.y = rackCenterY + (ball.rackRow - ball.rackColumn / 2) * rackSpacing;
+    }
+
+    ball.x = Math.max(minX, Math.min(maxX, ball.x));
+    ball.y = Math.max(minY, Math.min(maxY, ball.y));
+  }
+}
+
+function drawBall(ball) {
+  const { x, y, radius } = ball;
+
+  context.save();
+  context.beginPath();
+  context.ellipse(
+    x + radius * 0.22,
+    y + radius * 0.72,
+    radius * 0.88,
+    radius * 0.43,
+    -0.12,
+    0,
+    Math.PI * 2
+  );
+  context.fillStyle = "rgba(0, 0, 0, 0.52)";
+  context.shadowColor = "rgba(0, 0, 0, 0.48)";
+  context.shadowBlur = radius * 0.6;
+  context.fill();
+  context.restore();
+
+  const sphereGradient = context.createRadialGradient(
+    x - radius * 0.38,
+    y - radius * 0.46,
+    radius * 0.04,
+    x + radius * 0.12,
+    y + radius * 0.14,
+    radius * 1.18
+  );
+  sphereGradient.addColorStop(0, ball.highlightColor);
+  sphereGradient.addColorStop(0.24, ball.baseColor);
+  sphereGradient.addColorStop(0.76, ball.baseColor);
+  sphereGradient.addColorStop(1, ball.darkColor);
+
+  context.save();
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.fillStyle = sphereGradient;
+  context.fill();
+
+  if (ball.stripe) {
+    context.save();
+    context.beginPath();
+    context.arc(x, y, radius * 0.96, 0, Math.PI * 2);
+    context.clip();
+    context.fillStyle = "#f4f0e2";
+    context.fillRect(x - radius, y - radius * 0.27, radius * 2, radius * 0.54);
+    context.restore();
+  }
+
+  context.lineWidth = Math.max(0.8, radius * 0.075);
+  context.strokeStyle = "rgba(255, 255, 255, 0.32)";
+  context.stroke();
+
+  context.beginPath();
+  context.ellipse(
+    x - radius * 0.32,
+    y - radius * 0.47,
+    radius * 0.3,
+    radius * 0.14,
+    -0.48,
+    0,
+    Math.PI * 2
+  );
+  context.fillStyle = "rgba(255, 255, 255, 0.72)";
+  context.fill();
+
+  if (ball.type === "target" && radius >= 8) {
+    const spotRadius = radius * 0.34;
+    context.beginPath();
+    context.arc(x, y, spotRadius, 0, Math.PI * 2);
+    context.fillStyle = "rgba(250, 248, 236, 0.94)";
+    context.fill();
+    context.fillStyle = "#20231f";
+    context.font = `700 ${Math.max(7, radius * 0.52)}px Arial, sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(ball.number), x, y + 0.5);
+  }
+
+  context.restore();
+}
+
+function drawBalls() {
+  layoutBalls();
+  for (const ball of balls) {
+    drawBall(ball);
+  }
+}
+
 function render(timestamp) {
   drawBackground();
   drawFrame();
+  drawBalls();
   if (gameStarted) {
     const elapsedWholeSeconds = Math.floor((timestamp - lastTimerSecond) / 1000);
     if (elapsedWholeSeconds >= 1) {

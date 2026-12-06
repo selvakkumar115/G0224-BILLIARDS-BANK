@@ -24,6 +24,7 @@ const playLevelTwoButton = document.getElementById("playLevelTwoButton");
 const playLevelOneButton = document.getElementById("playLevelOneButton");
 const playLevelThreeButton = document.getElementById("playLevelThreeButton");
 const playLevelFourButton = document.getElementById("playLevelFourButton");
+const playLevelFiveButton = document.getElementById("playLevelFiveButton");
 const scorePanel = document.getElementById("scorePanel");
 const shotsProgress = document.getElementById("shotsProgress");
 const shotsDisplay = document.getElementById("shotsDisplay");
@@ -139,6 +140,31 @@ const LEVEL_CONFIGS = {
       { xRatio: 0.42, yRatio: 0.38, amplitudeRatio: 0.055, frequency: 0.58, phase: 0 },
       { xRatio: 0.58, yRatio: 0.62, amplitudeRatio: 0.055, frequency: 0.58, phase: Math.PI }
     ]
+  },
+  5: {
+    title: "FINAL CHAMPIONSHIP",
+    instructions:
+      "Pocket all 10 targets in 0:50. You have 11 shots—thread precise banks through four moving hazards.",
+    timerSeconds: 50,
+    allowedShots: 11,
+    targetBalls: [
+      { type: "target", number: 1, layoutX: 0.92, layoutY: 0.12, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, layoutX: 0.92, layoutY: 0.35, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 3, layoutX: 0.92, layoutY: 0.65, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 4, layoutX: 0.92, layoutY: 0.88, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 5, layoutX: 0.76, layoutY: 0.22, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+      { type: "target", number: 6, layoutX: 0.76, layoutY: 0.50, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
+      { type: "target", number: 7, layoutX: 0.76, layoutY: 0.78, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
+      { type: "target", number: 8, layoutX: 0.62, layoutY: 0.14, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" },
+      { type: "target", number: 9, layoutX: 0.62, layoutY: 0.50, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 10, layoutX: 0.62, layoutY: 0.86, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" }
+    ],
+    obstacles: [
+      { xRatio: 0.34, yRatio: 0.34, amplitudeRatio: 0.04, frequency: 0.7, phase: 0 },
+      { xRatio: 0.46, yRatio: 0.52, amplitudeRatio: 0.04, frequency: 0.62, phase: Math.PI },
+      { xRatio: 0.48, yRatio: 0.72, amplitudeRatio: 0.035, frequency: 0.76, phase: Math.PI / 2 },
+      { xRatio: 0.56, yRatio: 0.3, amplitudeRatio: 0.035, frequency: 0.68, phase: Math.PI * 1.5 }
+    ]
   }
 };
 const balls = [
@@ -152,9 +178,11 @@ let obstacleElapsedSeconds = 0;
 const LEVEL2_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-2-unlocked";
 const LEVEL3_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-3-unlocked";
 const LEVEL4_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-4-unlocked";
+const LEVEL5_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-5-unlocked";
 let level2Unlocked = readLevelTwoUnlock();
 let level3Unlocked = readLevelThreeUnlock();
 let level4Unlocked = readLevelFourUnlock();
+let level5Unlocked = readLevelFiveUnlock();
 const POINTS_PER_TARGET = 100;
 let score = 0;
 let targetsPocketed = 0;
@@ -187,6 +215,15 @@ function readLevelFourUnlock() {
   }
 }
 
+function readLevelFiveUnlock() {
+  try {
+    return window.localStorage.getItem(LEVEL5_UNLOCK_STORAGE_KEY) === "true";
+  } catch (error) {
+    console.warn("Unable to read the Level 5 unlock state from storage.", error);
+    return false;
+  }
+}
+
 function unlockLevelTwo() {
   if (level2Unlocked) {
     return;
@@ -205,24 +242,37 @@ function unlockLevelThree() {
     return;
   }
 
-  function unlockLevelFour() {
-    if (level4Unlocked) {
-      return;
-    }
-
-    level4Unlocked = true;
-    try {
-      window.localStorage.setItem(LEVEL4_UNLOCK_STORAGE_KEY, "true");
-    } catch (error) {
-      console.warn("Unable to save the Level 4 unlock state.", error);
-    }
-  }
-
   level3Unlocked = true;
   try {
     window.localStorage.setItem(LEVEL3_UNLOCK_STORAGE_KEY, "true");
   } catch (error) {
     console.warn("Unable to save the Level 3 unlock state.", error);
+  }
+}
+
+function unlockLevelFour() {
+  if (level4Unlocked) {
+    return;
+  }
+
+  level4Unlocked = true;
+  try {
+    window.localStorage.setItem(LEVEL4_UNLOCK_STORAGE_KEY, "true");
+  } catch (error) {
+    console.warn("Unable to save the Level 4 unlock state.", error);
+  }
+}
+
+function unlockLevelFive() {
+  if (level5Unlocked) {
+    return;
+  }
+
+  level5Unlocked = true;
+  try {
+    window.localStorage.setItem(LEVEL5_UNLOCK_STORAGE_KEY, "true");
+  } catch (error) {
+    console.warn("Unable to save the Level 5 unlock state.", error);
   }
 }
 
@@ -640,6 +690,8 @@ function awardTargetPoints(ball) {
       unlockLevelThree();
     } else if (currentLevel === 3) {
       unlockLevelFour();
+    } else if (currentLevel === 4) {
+      unlockLevelFive();
     }
     finishGame("WIN");
   }
@@ -902,7 +954,7 @@ function handlePointerDown(event) {
     return;
   }
 
-  if (currentLevel === 4 && shotsRemaining <= 0) {
+  if (LEVEL_CONFIGS[currentLevel].allowedShots && shotsRemaining <= 0) {
     finishGame("GAME OVER");
     return;
   }
@@ -954,7 +1006,7 @@ function handlePointerUp(event) {
     cueBall.vy = Math.sin(aimState.angle) * MAX_SHOT_SPEED * shotPower;
     aimState.active = false;
     hasShot = true;
-    if (currentLevel === 4) {
+    if (LEVEL_CONFIGS[currentLevel].allowedShots) {
       shotsRemaining -= 1;
       updateShotsDisplay();
     }
@@ -1294,7 +1346,11 @@ function render(timestamp) {
     updateCountdown(timestamp);
     if (gameState === "PLAYING") {
       updatePhysics(deltaSeconds);
-      if (currentLevel === 4 && shotsRemaining === 0 && !areBallsMoving()) {
+      if (
+        LEVEL_CONFIGS[currentLevel].allowedShots &&
+        shotsRemaining === 0 &&
+        !areBallsMoving()
+      ) {
         finishGame("GAME OVER");
       }
     }
@@ -1316,6 +1372,8 @@ function render(timestamp) {
             ? "Shot taken - wait for the balls and obstacles"
             : currentLevel === 4
               ? "Shot taken - wait for the balls and hazards"
+              : currentLevel === 5
+                ? "Shot taken - wait for the balls and championship hazards"
               : "Shot taken - wait for the balls to stop"
         : "Balls stopped - aim for your next shot";
     } else {
@@ -1327,6 +1385,8 @@ function render(timestamp) {
             ? "Bank around the fixed bumpers to reach the targets"
             : currentLevel === 4
               ? "Bank around the moving hazards; shots are limited"
+              : currentLevel === 5
+                ? "Find a bank through the moving championship hazards"
               : "Aim, drag to set power, then release to shoot";
     }
   }
@@ -1395,12 +1455,16 @@ function setGameState(state) {
     !level3Unlocked || !canChooseLevel || currentLevel === 3;
   playLevelFourButton.hidden =
     !level4Unlocked || !canChooseLevel || currentLevel === 4;
-  shotsProgress.hidden = currentLevel !== 4;
-  scorePanel.classList.toggle("has-shot-limit", currentLevel === 4);
+  playLevelFiveButton.hidden =
+    !level5Unlocked || !canChooseLevel || currentLevel === 5;
+  const hasShotLimit = Boolean(levelConfig.allowedShots);
+  shotsProgress.hidden = !hasShotLimit;
+  scorePanel.classList.toggle("has-shot-limit", hasShotLimit);
   updateShotsDisplay();
   startButtonLabel.textContent = `START LEVEL ${currentLevel}`;
   if (state === "WIN") {
-    restartButtonLabel.textContent = `REPLAY LEVEL ${currentLevel}`;
+    restartButtonLabel.textContent =
+      currentLevel === 5 ? "REPLAY CHAMPIONSHIP" : `REPLAY LEVEL ${currentLevel}`;
   } else if (state === "GAME OVER") {
     restartButtonLabel.textContent = `RETRY LEVEL ${currentLevel}`;
   }
@@ -1424,12 +1488,20 @@ function setGameState(state) {
     overlayMessage.textContent = "Resume when you are ready to continue.";
     powerHint.textContent = "Game paused";
   } else if (state === "WIN") {
-    overlayKicker.textContent = `LEVEL ${currentLevel} COMPLETE`;
-    overlayTitle.textContent = "LEVEL COMPLETE";
-    overlayMessage.textContent =
-      `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
+    if (currentLevel === 5) {
+      overlayKicker.textContent = "CHAMPIONSHIP VICTORY";
+      overlayTitle.textContent = "YOU ARE THE CHAMPION";
+      overlayMessage.textContent =
+        `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
+    } else {
+      overlayKicker.textContent = `LEVEL ${currentLevel} COMPLETE`;
+      overlayTitle.textContent = "LEVEL COMPLETE";
+      overlayMessage.textContent =
+        `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
+    }
   } else if (state === "GAME OVER") {
-    const ranOutOfShots = currentLevel === 4 && shotsRemaining === 0;
+    const ranOutOfShots =
+      Boolean(levelConfig.allowedShots) && shotsRemaining === 0;
     overlayKicker.textContent = ranOutOfShots ? "SHOT LIMIT REACHED" : "TIME EXPIRED";
     overlayTitle.textContent = "GAME OVER";
     overlayMessage.textContent = ranOutOfShots
@@ -1444,6 +1516,8 @@ function setGameState(state) {
           ? "Bank around the fixed bumpers to reach the targets"
           : currentLevel === 4
             ? "Bank around the moving hazards; shots are limited"
+            : currentLevel === 5
+              ? "Find a bank through the moving championship hazards"
             : "Aim, drag to set power, then release to shoot";
   }
 }
@@ -1486,6 +1560,7 @@ function selectLevel(level) {
     (level === 2 && !level2Unlocked) ||
     (level === 3 && !level3Unlocked) ||
     (level === 4 && !level4Unlocked) ||
+    (level === 5 && !level5Unlocked) ||
     !LEVEL_CONFIGS[level]
   ) {
     return;
@@ -1563,6 +1638,7 @@ function initialize() {
   playLevelOneButton.addEventListener("click", () => selectLevel(1));
   playLevelThreeButton.addEventListener("click", () => selectLevel(3));
   playLevelFourButton.addEventListener("click", () => selectLevel(4));
+  playLevelFiveButton.addEventListener("click", () => selectLevel(5));
   pauseButton.addEventListener("click", togglePause);
   animationFrameId = window.requestAnimationFrame(render);
 }

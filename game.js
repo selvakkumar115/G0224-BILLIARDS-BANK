@@ -7,6 +7,7 @@ const pauseButton = document.getElementById("pauseButton");
 const startButton = document.getElementById("startButton");
 const restartButton = document.getElementById("restartButton");
 const tableOverlay = document.getElementById("tableOverlay");
+const levelSelection = document.getElementById("levelSelection");
 const overlayKicker = document.getElementById("overlayKicker");
 const overlayTitle = document.getElementById("overlayTitle");
 const overlayMessage = document.getElementById("overlayMessage");
@@ -183,6 +184,18 @@ let level2Unlocked = readLevelTwoUnlock();
 let level3Unlocked = readLevelThreeUnlock();
 let level4Unlocked = readLevelFourUnlock();
 let level5Unlocked = readLevelFiveUnlock();
+const LEVEL5_COMPLETED_STORAGE_KEY = "g0224-billiards-bank-level-5-completed";
+let level5Completed = readLevelFiveCompletion();
+const levelSelectionButtons = [
+  { level: 1, button: playLevelOneButton },
+  { level: 2, button: playLevelTwoButton },
+  { level: 3, button: playLevelThreeButton },
+  { level: 4, button: playLevelFourButton },
+  { level: 5, button: playLevelFiveButton }
+].map((item) => ({
+  ...item,
+  label: item.button.querySelector("span")
+}));
 const POINTS_PER_TARGET = 100;
 let score = 0;
 let targetsPocketed = 0;
@@ -220,6 +233,15 @@ function readLevelFiveUnlock() {
     return window.localStorage.getItem(LEVEL5_UNLOCK_STORAGE_KEY) === "true";
   } catch (error) {
     console.warn("Unable to read the Level 5 unlock state from storage.", error);
+    return false;
+  }
+}
+
+function readLevelFiveCompletion() {
+  try {
+    return window.localStorage.getItem(LEVEL5_COMPLETED_STORAGE_KEY) === "true";
+  } catch (error) {
+    console.warn("Unable to read the Level 5 completion state from storage.", error);
     return false;
   }
 }
@@ -273,6 +295,52 @@ function unlockLevelFive() {
     window.localStorage.setItem(LEVEL5_UNLOCK_STORAGE_KEY, "true");
   } catch (error) {
     console.warn("Unable to save the Level 5 unlock state.", error);
+  }
+}
+
+function markLevelFiveCompleted() {
+  if (level5Completed) {
+    return;
+  }
+
+  level5Completed = true;
+  try {
+    window.localStorage.setItem(LEVEL5_COMPLETED_STORAGE_KEY, "true");
+  } catch (error) {
+    console.warn("Unable to save the Level 5 completion state.", error);
+  }
+}
+
+function updateLevelSelection() {
+  const unlockedLevels = [
+    true,
+    level2Unlocked,
+    level3Unlocked,
+    level4Unlocked,
+    level5Unlocked
+  ];
+  const completedLevels = [
+    level2Unlocked,
+    level3Unlocked,
+    level4Unlocked,
+    level5Unlocked,
+    level5Completed
+  ];
+
+  for (const { level, button, label } of levelSelectionButtons) {
+    const completed = completedLevels[level - 1];
+    const unlocked = unlockedLevels[level - 1];
+    const status = !unlocked ? "LOCKED" : completed ? "COMPLETED" : "UNLOCKED";
+    const selected = currentLevel === level;
+    label.textContent = `LEVEL ${level} · ${status}`;
+    button.disabled = !unlocked;
+    button.classList.toggle("is-completed", completed);
+    button.classList.toggle("is-selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+    button.setAttribute(
+      "aria-label",
+      `Level ${level}, ${status.toLowerCase()}${selected ? ", selected" : ""}`
+    );
   }
 }
 
@@ -692,6 +760,8 @@ function awardTargetPoints(ball) {
       unlockLevelFour();
     } else if (currentLevel === 4) {
       unlockLevelFive();
+    } else if (currentLevel === 5) {
+      markLevelFiveCompleted();
     }
     finishGame("WIN");
   }
@@ -1439,6 +1509,8 @@ function setGameState(state) {
 
   const overlayVisible = state !== "PLAYING";
   tableOverlay.classList.toggle("is-hidden", !overlayVisible);
+  levelSelection.hidden = !canChooseLevel;
+  updateLevelSelection();
   pauseButton.hidden = state !== "PLAYING" && state !== "PAUSED";
   pauseButton.textContent = state === "PAUSED" ? "RESUME" : "PAUSE";
   pauseButton.setAttribute(
@@ -1447,16 +1519,6 @@ function setGameState(state) {
   );
   startButton.hidden = state !== "READY";
   restartButton.hidden = state !== "WIN" && state !== "GAME OVER";
-  playLevelTwoButton.hidden =
-    !level2Unlocked || !canChooseLevel || currentLevel === 2;
-  playLevelOneButton.hidden =
-    !level2Unlocked || !canChooseLevel || currentLevel === 1;
-  playLevelThreeButton.hidden =
-    !level3Unlocked || !canChooseLevel || currentLevel === 3;
-  playLevelFourButton.hidden =
-    !level4Unlocked || !canChooseLevel || currentLevel === 4;
-  playLevelFiveButton.hidden =
-    !level5Unlocked || !canChooseLevel || currentLevel === 5;
   const hasShotLimit = Boolean(levelConfig.allowedShots);
   shotsProgress.hidden = !hasShotLimit;
   scorePanel.classList.toggle("has-shot-limit", hasShotLimit);

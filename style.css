@@ -287,6 +287,7 @@ body {
   position: absolute;
   z-index: 2;
   inset: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -360,6 +361,60 @@ body {
 .start-button:focus-visible {
   outline: 3px solid rgba(244, 240, 223, 0.72);
   outline-offset: 4px;
+}
+
+.level-selection {
+  width: min(86%, 440px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.level-selection[hidden] {
+  display: none;
+}
+
+.level-selection-title {
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  color: #c8d8cf;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+}
+
+.level-select-button {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  justify-content: center;
+  padding: 0 8px;
+  box-shadow: none;
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
+}
+
+.level-select-button.is-selected {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 1px;
+}
+
+.level-select-button.is-completed {
+  border-color: #9dc8a4;
+  color: #10261b;
+  background: linear-gradient(135deg, #c8e4c4, #86b58e);
+}
+
+.level-select-button:disabled,
+.level-select-button:disabled:hover {
+  border-color: #56675d;
+  color: #a0aaa3;
+  background: #293a31;
+  box-shadow: none;
+  cursor: not-allowed;
+  filter: none;
+  transform: none;
 }
 
 .start-arrow {

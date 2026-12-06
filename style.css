@@ -216,7 +216,10 @@ body {
   top: 12px;
   right: 12px;
   z-index: 3;
+  width: min(360px, calc(100% - 24px));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
 }
@@ -247,6 +250,7 @@ body {
   font-weight: 800;
   letter-spacing: 0.1em;
   cursor: pointer;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
 }
 
 .pause-button:hover {
@@ -257,6 +261,15 @@ body {
 .pause-button:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
+}
+
+.pause-button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.pause-button:active {
+  transform: scale(0.97);
 }
 
 .pause-button[hidden],

@@ -4,6 +4,8 @@ const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const statusBadge = document.getElementById("statusBadge");
 const pauseButton = document.getElementById("pauseButton");
+const restartCurrentButton = document.getElementById("restartCurrentButton");
+const musicButton = document.getElementById("musicButton");
 const startButton = document.getElementById("startButton");
 const restartButton = document.getElementById("restartButton");
 const tableOverlay = document.getElementById("tableOverlay");
@@ -44,9 +46,17 @@ let hasShot = false;
 let powerDragStartX = 0;
 let powerDragStartY = 0;
 let shotPower = 0;
+let audioContext = null;
+let musicEnabled = false;
+let musicIntervalId = null;
+let musicNoteIndex = 0;
+let musicActivationId = 0;
+let lastCollisionSoundTime = 0;
 const MAX_POWER_DRAG = 150;
 const MIN_SHOT_POWER = 0.035;
 const MAX_SHOT_SPEED = 760;
+const MUSIC_NOTE_FREQUENCIES = [220, 261.63, 329.63, 392, 329.63, 293.66];
+const MUSIC_NOTE_INTERVAL_MS = 760;
 const aimState = {
   active: false,
   angle: 0,
@@ -200,6 +210,144 @@ const POINTS_PER_TARGET = 100;
 let score = 0;
 let targetsPocketed = 0;
 let shotsRemaining = 0;
+
+function getAudioContext() {
+  if (typeof window.AudioContext !== "function") {
+    return null;
+  }
+
+  if (!audioContext) {
+    audioContext = new window.AudioContext();
+  }
+
+  return audioContext;
+}
+
+async function activateAudio() {
+  const activeAudioContext = getAudioContext();
+  if (!activeAudioContext) {
+    return null;
+  }
+
+  if (activeAudioContext.state === "suspended") {
+    await activeAudioContext.resume();
+  }
+  return activeAudioContext;
+}
+
+function resumeGameAudio() {
+  void activateAudio().catch((error) => {
+    console.warn("Unable to activate game audio.", error);
+  });
+}
+
+function updateMusicButton() {
+  musicButton.textContent = musicEnabled ? "MUSIC ON" : "MUSIC OFF";
+  musicButton.setAttribute("aria-pressed", String(musicEnabled));
+  musicButton.setAttribute(
+    "aria-label",
+    musicEnabled ? "Turn background music off" : "Turn background music on"
+  );
+}
+
+function playAudioTone(frequency, duration, volume, type) {
+  if (!audioContext || audioContext.state !== "running") {
+    return;
+  }
+
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const startTime = audioContext.currentTime;
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, startTime);
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration);
+}
+
+function playCollisionSound() {
+  const now = performance.now();
+  if (now - lastCollisionSoundTime < 85) {
+    return;
+  }
+
+  lastCollisionSoundTime = now;
+  playAudioTone(145, 0.06, 0.045, "triangle");
+}
+
+function playPocketSound() {
+  playAudioTone(590, 0.12, 0.055, "sine");
+  window.setTimeout(() => playAudioTone(780, 0.14, 0.04, "sine"), 75);
+}
+
+function playMusicNote() {
+  if (!musicEnabled) {
+    return;
+  }
+
+  const frequency =
+    MUSIC_NOTE_FREQUENCIES[musicNoteIndex % MUSIC_NOTE_FREQUENCIES.length];
+  musicNoteIndex += 1;
+  playAudioTone(frequency, 0.7, 0.016, "sine");
+}
+
+function toggleMusic() {
+  if (musicEnabled) {
+    musicEnabled = false;
+    musicActivationId += 1;
+    window.clearInterval(musicIntervalId);
+    musicIntervalId = null;
+    updateMusicButton();
+    return;
+  }
+
+  musicEnabled = true;
+  const activationId = musicActivationId + 1;
+  musicActivationId = activationId;
+  updateMusicButton();
+  void activateAudio()
+    .then((activeAudioContext) => {
+      if (
+        !activeAudioContext ||
+        !musicEnabled ||
+        activationId !== musicActivationId
+      ) {
+        return;
+      }
+
+      window.clearInterval(musicIntervalId);
+      playMusicNote();
+      musicIntervalId = window.setInterval(
+        playMusicNote,
+        MUSIC_NOTE_INTERVAL_MS
+      );
+    })
+    .catch((error) => {
+      if (activationId !== musicActivationId) {
+        return;
+      }
+
+      musicEnabled = false;
+      updateMusicButton();
+      console.warn("Unable to start background music.", error);
+    });
+}
+
+function initializeAudioControls() {
+  if (typeof window.AudioContext !== "function") {
+    musicButton.disabled = true;
+    musicButton.textContent = "AUDIO N/A";
+    musicButton.setAttribute("aria-label", "Audio is not supported");
+    console.warn("Web Audio API is not supported; audio controls are disabled.");
+    return;
+  }
+
+  updateMusicButton();
+}
 
 function readLevelTwoUnlock() {
   try {
@@ -746,6 +894,7 @@ function awardTargetPoints(ball) {
     return;
   }
 
+  playPocketSound();
   score += POINTS_PER_TARGET;
   targetsPocketed += 1;
   scoreDisplay.textContent = String(score).padStart(4, "0");
@@ -776,24 +925,36 @@ function constrainBall(ball, playArea, reflect, pocketGeometry) {
   if (ball.x < left) {
     if (!isPocketMouth(ball, "left", pocketGeometry)) {
       ball.x = left;
-      if (reflect && ball.vx < 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+      if (reflect && ball.vx < 0) {
+        ball.vx = -ball.vx * CUSHION_RESTITUTION;
+        playCollisionSound();
+      }
     }
   } else if (ball.x > right) {
     if (!isPocketMouth(ball, "right", pocketGeometry)) {
       ball.x = right;
-      if (reflect && ball.vx > 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+      if (reflect && ball.vx > 0) {
+        ball.vx = -ball.vx * CUSHION_RESTITUTION;
+        playCollisionSound();
+      }
     }
   }
 
   if (ball.y < top) {
     if (!isPocketMouth(ball, "top", pocketGeometry)) {
       ball.y = top;
-      if (reflect && ball.vy < 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+      if (reflect && ball.vy < 0) {
+        ball.vy = -ball.vy * CUSHION_RESTITUTION;
+        playCollisionSound();
+      }
     }
   } else if (ball.y > bottom) {
     if (!isPocketMouth(ball, "bottom", pocketGeometry)) {
       ball.y = bottom;
-      if (reflect && ball.vy > 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+      if (reflect && ball.vy > 0) {
+        ball.vy = -ball.vy * CUSHION_RESTITUTION;
+        playCollisionSound();
+      }
     }
   }
 }
@@ -830,6 +991,7 @@ function resolveBallCollisions() {
       const speedAlongNormal = relativeVelocityX * normalX + relativeVelocityY * normalY;
 
       if (speedAlongNormal < 0) {
+        playCollisionSound();
         const impulse = -(1 + BALL_RESTITUTION) * speedAlongNormal / inverseMassSum;
         first.vx -= impulse * firstInverseMass * normalX;
         first.vy -= impulse * firstInverseMass * normalY;
@@ -871,6 +1033,7 @@ function resolveObstacleCollisions() {
         (ball.vx - obstacle.vx) * normalX +
         (ball.vy - obstacle.vy) * normalY;
       if (relativeNormalSpeed < 0) {
+        playCollisionSound();
         const impulse = -(1 + OBSTACLE_RESTITUTION) * relativeNormalSpeed;
         ball.vx += impulse * normalX;
         ball.vy += impulse * normalY;
@@ -1513,10 +1676,13 @@ function setGameState(state) {
   updateLevelSelection();
   pauseButton.hidden = state !== "PLAYING" && state !== "PAUSED";
   pauseButton.textContent = state === "PAUSED" ? "RESUME" : "PAUSE";
+  pauseButton.setAttribute("aria-pressed", String(state === "PAUSED"));
   pauseButton.setAttribute(
     "aria-label",
     state === "PAUSED" ? "Resume game" : "Pause game"
   );
+  restartCurrentButton.hidden = state !== "PLAYING" && state !== "PAUSED";
+  restartCurrentButton.setAttribute("aria-label", `Restart level ${currentLevel}`);
   startButton.hidden = state !== "READY";
   restartButton.hidden = state !== "WIN" && state !== "GAME OVER";
   const hasShotLimit = Boolean(levelConfig.allowedShots);
@@ -1634,6 +1800,7 @@ function selectLevel(level) {
 }
 
 function beginCurrentLevel() {
+  resumeGameAudio();
   loadLevel(currentLevel);
   startButton.setAttribute("aria-pressed", "true");
   updateTimerDisplay();
@@ -1653,6 +1820,12 @@ function restartSelectedLevel() {
   }
 }
 
+function restartCurrentLevel() {
+  if (gameState === "PLAYING" || gameState === "PAUSED") {
+    beginCurrentLevel();
+  }
+}
+
 function togglePause() {
   if (gameState === "PLAYING") {
     updateCountdown(performance.now());
@@ -1660,6 +1833,7 @@ function togglePause() {
       setGameState("PAUSED");
     }
   } else if (gameState === "PAUSED") {
+    resumeGameAudio();
     lastTimerTime = performance.now();
     setGameState("PLAYING");
   }
@@ -1681,6 +1855,7 @@ function initialize() {
   }
 
   resizeCanvas();
+  initializeAudioControls();
   updateTimerDisplay();
   targetCounter.textContent = String(totalTargetCount);
   setGameState("READY");
@@ -1696,6 +1871,8 @@ function initialize() {
   });
   startButton.addEventListener("click", startSelectedLevel);
   restartButton.addEventListener("click", restartSelectedLevel);
+  restartCurrentButton.addEventListener("click", restartCurrentLevel);
+  musicButton.addEventListener("click", toggleMusic);
   playLevelTwoButton.addEventListener("click", () => selectLevel(2));
   playLevelOneButton.addEventListener("click", () => selectLevel(1));
   playLevelThreeButton.addEventListener("click", () => selectLevel(3));
@@ -1706,6 +1883,9 @@ function initialize() {
 }
 
 window.addEventListener("beforeunload", () => {
+  if (musicIntervalId !== null) {
+    window.clearInterval(musicIntervalId);
+  }
   if (animationFrameId !== null) {
     window.cancelAnimationFrame(animationFrameId);
   }

@@ -15,21 +15,28 @@ let animationFrameId = null;
 let gameStarted = false;
 let elapsedSeconds = 0;
 let lastTimerSecond = null;
+let lastFrameTime = null;
+let ballsInitialized = false;
+const ROLLING_FRICTION = 62;
+const BALL_RESTITUTION = 0.96;
+const CUSHION_RESTITUTION = 0.88;
+const STOP_SPEED = 7;
 const balls = [
-  { type: "cue", x: 0, y: 0, radius: 0, baseColor: "#f8f6ec", highlightColor: "#ffffff", darkColor: "#b9b8b0" },
-  { type: "target", number: 1, rackColumn: 0, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
-  { type: "target", number: 2, rackColumn: 1, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
-  { type: "target", number: 3, rackColumn: 1, rackRow: 1, x: 0, y: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
-  { type: "target", number: 4, rackColumn: 2, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
-  { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
-  { type: "target", number: 6, rackColumn: 2, rackRow: 2, x: 0, y: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
-  { type: "target", number: 7, rackColumn: 3, rackRow: 0, x: 0, y: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
-  { type: "target", number: 8, rackColumn: 3, rackRow: 1, x: 0, y: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" },
-  { type: "target", number: 9, rackColumn: 3, rackRow: 2, x: 0, y: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09", stripe: true },
-  { type: "target", number: 10, rackColumn: 3, rackRow: 3, x: 0, y: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70", stripe: true }
+  { type: "cue", x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f8f6ec", highlightColor: "#ffffff", darkColor: "#b9b8b0" },
+  { type: "target", number: 1, rackColumn: 0, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+  { type: "target", number: 2, rackColumn: 1, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+  { type: "target", number: 3, rackColumn: 1, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+  { type: "target", number: 4, rackColumn: 2, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+  { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+  { type: "target", number: 6, rackColumn: 2, rackRow: 2, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
+  { type: "target", number: 7, rackColumn: 3, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
+  { type: "target", number: 8, rackColumn: 3, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" },
+  { type: "target", number: 9, rackColumn: 3, rackRow: 2, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09", stripe: true },
+  { type: "target", number: 10, rackColumn: 3, rackRow: 3, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70", stripe: true }
 ];
 
 function resizeCanvas() {
+  const previousPlayArea = ballsInitialized ? getPlayArea() : null;
   const rect = canvas.getBoundingClientRect();
   const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -39,6 +46,13 @@ function resizeCanvas() {
   canvas.width = Math.floor(canvasWidth * devicePixelRatio);
   canvas.height = Math.floor(canvasHeight * devicePixelRatio);
   context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+
+  if (previousPlayArea) {
+    resizeBalls(previousPlayArea, getPlayArea());
+  } else {
+    layoutBalls();
+    ballsInitialized = true;
+  }
 }
 
 function drawBackground() {
@@ -238,7 +252,7 @@ function getPlayArea() {
 
 function layoutBalls() {
   const playArea = getPlayArea();
-  const radius = Math.max(5, Math.min(18, playArea.height * 0.042, playArea.width * 0.022));
+  const radius = getBallRadius(playArea);
   const rackStartX = playArea.x + playArea.width * 0.66;
   const rackCenterY = playArea.y + playArea.height * 0.5;
   const rackSpacing = radius * 2.08;
@@ -259,6 +273,137 @@ function layoutBalls() {
 
     ball.x = Math.max(minX, Math.min(maxX, ball.x));
     ball.y = Math.max(minY, Math.min(maxY, ball.y));
+    ball.vx = 0;
+    ball.vy = 0;
+  }
+}
+
+function getBallRadius(playArea) {
+  return Math.max(5, Math.min(18, playArea.height * 0.042, playArea.width * 0.022));
+}
+
+function resizeBalls(previousPlayArea, nextPlayArea) {
+  const scaleX = nextPlayArea.width / previousPlayArea.width;
+  const scaleY = nextPlayArea.height / previousPlayArea.height;
+  const radius = getBallRadius(nextPlayArea);
+
+  for (const ball of balls) {
+    const relativeX = (ball.x - previousPlayArea.x) / previousPlayArea.width;
+    const relativeY = (ball.y - previousPlayArea.y) / previousPlayArea.height;
+    ball.x = nextPlayArea.x + relativeX * nextPlayArea.width;
+    ball.y = nextPlayArea.y + relativeY * nextPlayArea.height;
+    ball.vx *= scaleX;
+    ball.vy *= scaleY;
+    ball.radius = radius;
+    constrainBall(ball, nextPlayArea, false);
+  }
+}
+
+function constrainBall(ball, playArea, reflect) {
+  const left = playArea.x + ball.radius;
+  const right = playArea.x + playArea.width - ball.radius;
+  const top = playArea.y + ball.radius;
+  const bottom = playArea.y + playArea.height - ball.radius;
+
+  if (ball.x < left) {
+    ball.x = left;
+    if (reflect && ball.vx < 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+  } else if (ball.x > right) {
+    ball.x = right;
+    if (reflect && ball.vx > 0) ball.vx = -ball.vx * CUSHION_RESTITUTION;
+  }
+
+  if (ball.y < top) {
+    ball.y = top;
+    if (reflect && ball.vy < 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+  } else if (ball.y > bottom) {
+    ball.y = bottom;
+    if (reflect && ball.vy > 0) ball.vy = -ball.vy * CUSHION_RESTITUTION;
+  }
+}
+
+function resolveBallCollisions() {
+  for (let firstIndex = 0; firstIndex < balls.length; firstIndex += 1) {
+    const first = balls[firstIndex];
+    for (let secondIndex = firstIndex + 1; secondIndex < balls.length; secondIndex += 1) {
+      const second = balls[secondIndex];
+      let dx = second.x - first.x;
+      let dy = second.y - first.y;
+      const minimumDistance = first.radius + second.radius;
+      const distanceSquared = dx * dx + dy * dy;
+
+      if (distanceSquared >= minimumDistance * minimumDistance) {
+        continue;
+      }
+
+      const distance = Math.sqrt(distanceSquared);
+      const normalX = distance < 0.0001 ? 1 : dx / distance;
+      const normalY = distance < 0.0001 ? 0 : dy / distance;
+      const firstInverseMass = 1 / (first.radius * first.radius);
+      const secondInverseMass = 1 / (second.radius * second.radius);
+      const inverseMassSum = firstInverseMass + secondInverseMass;
+      const overlap = minimumDistance - distance;
+
+      first.x -= normalX * overlap * (firstInverseMass / inverseMassSum);
+      first.y -= normalY * overlap * (firstInverseMass / inverseMassSum);
+      second.x += normalX * overlap * (secondInverseMass / inverseMassSum);
+      second.y += normalY * overlap * (secondInverseMass / inverseMassSum);
+
+      const relativeVelocityX = second.vx - first.vx;
+      const relativeVelocityY = second.vy - first.vy;
+      const speedAlongNormal = relativeVelocityX * normalX + relativeVelocityY * normalY;
+
+      if (speedAlongNormal < 0) {
+        const impulse = -(1 + BALL_RESTITUTION) * speedAlongNormal / inverseMassSum;
+        first.vx -= impulse * firstInverseMass * normalX;
+        first.vy -= impulse * firstInverseMass * normalY;
+        second.vx += impulse * secondInverseMass * normalX;
+        second.vy += impulse * secondInverseMass * normalY;
+      }
+    }
+  }
+}
+
+function updatePhysics(deltaSeconds) {
+  if (deltaSeconds <= 0) {
+    return;
+  }
+
+  const playArea = getPlayArea();
+  const fastestBall = balls.reduce(
+    (fastest, ball) => Math.max(fastest, Math.hypot(ball.vx, ball.vy)),
+    0
+  );
+  const smallestRadius = Math.min(...balls.map((ball) => ball.radius));
+  const substepCount = Math.max(
+    1,
+    Math.min(20, Math.ceil((fastestBall * deltaSeconds) / (smallestRadius * 0.45)))
+  );
+  const stepSeconds = deltaSeconds / substepCount;
+
+  for (let step = 0; step < substepCount; step += 1) {
+    for (const ball of balls) {
+      ball.x += ball.vx * stepSeconds;
+      ball.y += ball.vy * stepSeconds;
+      constrainBall(ball, playArea, true);
+    }
+
+    resolveBallCollisions();
+
+    for (const ball of balls) {
+      constrainBall(ball, playArea, true);
+      const speed = Math.hypot(ball.vx, ball.vy);
+      if (speed <= STOP_SPEED || speed <= ROLLING_FRICTION * stepSeconds) {
+        ball.vx = 0;
+        ball.vy = 0;
+        continue;
+      }
+
+      const nextSpeed = speed - ROLLING_FRICTION * stepSeconds;
+      const frictionScale = nextSpeed / speed;
+      ball.vx *= frictionScale;
+      ball.vy *= frictionScale;
+    }
   }
 }
 
@@ -345,13 +490,17 @@ function drawBall(ball) {
 }
 
 function drawBalls() {
-  layoutBalls();
   for (const ball of balls) {
     drawBall(ball);
   }
 }
 
 function render(timestamp) {
+  if (lastFrameTime !== null) {
+    updatePhysics(Math.min((timestamp - lastFrameTime) / 1000, 0.05));
+  }
+  lastFrameTime = timestamp;
+
   drawBackground();
   drawFrame();
   drawBalls();

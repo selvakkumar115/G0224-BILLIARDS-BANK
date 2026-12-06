@@ -124,7 +124,7 @@ const LEVEL_CONFIGS = {
   4: {
     title: "PRECISION CHALLENGE",
     instructions:
-      "Pocket all 6 targets in 1:00. You have only 8 shots—plan each bank carefully.",
+      "Pocket all 6 targets in 1:00. You have 8 shots—bank around two moving hazards.",
     timerSeconds: 60,
     allowedShots: 8,
     targetBalls: [
@@ -135,7 +135,10 @@ const LEVEL_CONFIGS = {
       { type: "target", number: 5, layoutX: 0.72, layoutY: 0.12, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
       { type: "target", number: 6, layoutX: 0.72, layoutY: 0.88, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" }
     ],
-    obstacles: []
+    obstacles: [
+      { xRatio: 0.42, yRatio: 0.38, amplitudeRatio: 0.055, frequency: 0.58, phase: 0 },
+      { xRatio: 0.58, yRatio: 0.62, amplitudeRatio: 0.055, frequency: 0.58, phase: Math.PI }
+    ]
   }
 };
 const balls = [
@@ -1311,7 +1314,9 @@ function render(timestamp) {
           ? "Shot taken - wait for the balls and moving bumpers"
           : currentLevel === 3
             ? "Shot taken - wait for the balls and obstacles"
-          : "Shot taken - wait for the balls to stop"
+            : currentLevel === 4
+              ? "Shot taken - wait for the balls and hazards"
+              : "Shot taken - wait for the balls to stop"
         : "Balls stopped - aim for your next shot";
     } else {
       powerHint.textContent = areBallsMoving()
@@ -1320,7 +1325,9 @@ function render(timestamp) {
           ? "Time your bank shot around the moving bumpers"
           : currentLevel === 3
             ? "Bank around the fixed bumpers to reach the targets"
-            : "Aim, drag to set power, then release to shoot";
+            : currentLevel === 4
+              ? "Bank around the moving hazards; shots are limited"
+              : "Aim, drag to set power, then release to shoot";
     }
   }
   animationFrameId = window.requestAnimationFrame(render);
@@ -1435,7 +1442,9 @@ function setGameState(state) {
         ? "Time your bank shot around the moving bumpers"
         : currentLevel === 3
           ? "Bank around the fixed bumpers to reach the targets"
-          : "Aim, drag to set power, then release to shoot";
+          : currentLevel === 4
+            ? "Bank around the moving hazards; shots are limited"
+            : "Aim, drag to set power, then release to shoot";
   }
 }
 

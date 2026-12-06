@@ -21,14 +21,14 @@
         </div>
         <div class="hud-panel">
           <span class="hud-label">TIME</span>
-          <strong id="timerDisplay">01:00</strong>
+          <strong id="timerDisplay">02:00</strong>
         </div>
         <div class="hud-panel hud-score-panel">
           <span class="hud-label">SCORE</span>
           <strong id="scoreDisplay">0000</strong>
           <span class="target-progress">
             <span class="target-progress-label">TARGETS LEFT</span>
-            <strong id="targetCounter" aria-live="polite">10</strong>
+            <strong id="targetCounter" aria-live="polite">5</strong>
           </span>
         </div>
       </div>
@@ -60,12 +60,18 @@
         Your browser does not support the HTML5 Canvas element.
       </canvas>
       <div class="table-overlay" id="tableOverlay">
-        <p class="overlay-kicker" id="overlayKicker">G0224 CHAMPIONSHIP</p>
-        <h2 id="overlayTitle">BILLIARDS BANK</h2>
-        <p class="overlay-copy" id="overlayMessage">Precision. Angles. Control.</p>
+        <p class="overlay-kicker" id="overlayKicker">LEVEL 1</p>
+        <h2 id="overlayTitle">BILLIARDS BASICS</h2>
+        <p class="overlay-copy" id="overlayMessage">
+          Pocket all 5 targets in 2 minutes. Use the cushions for simple bank shots.
+        </p>
         <button class="start-button" id="startButton" type="button" aria-pressed="false">
-          <span>START GAME</span>
+          <span>START LEVEL 1</span>
           <span class="start-arrow" aria-hidden="true">&#8594;</span>
+        </button>
+        <button class="start-button" id="restartButton" type="button" hidden>
+          <span>RESTART LEVEL 1</span>
+          <span class="start-arrow" aria-hidden="true">&#8634;</span>
         </button>
       </div>
       <div class="game-state-controls">

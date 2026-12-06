@@ -5,6 +5,7 @@ const context = canvas.getContext("2d");
 const statusBadge = document.getElementById("statusBadge");
 const pauseButton = document.getElementById("pauseButton");
 const startButton = document.getElementById("startButton");
+const restartButton = document.getElementById("restartButton");
 const tableOverlay = document.getElementById("tableOverlay");
 const overlayKicker = document.getElementById("overlayKicker");
 const overlayTitle = document.getElementById("overlayTitle");
@@ -22,7 +23,7 @@ let canvasWidth = 0;
 let canvasHeight = 0;
 let animationFrameId = null;
 let gameState = "READY";
-const COUNTDOWN_DURATION_SECONDS = 60;
+const COUNTDOWN_DURATION_SECONDS = 120;
 let remainingSeconds = COUNTDOWN_DURATION_SECONDS;
 let lastTimerTime = null;
 let lastTimerText = null;
@@ -52,13 +53,9 @@ const balls = [
   { type: "target", number: 2, rackColumn: 1, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
   { type: "target", number: 3, rackColumn: 1, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
   { type: "target", number: 4, rackColumn: 2, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
-  { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
-  { type: "target", number: 6, rackColumn: 2, rackRow: 2, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" },
-  { type: "target", number: 7, rackColumn: 3, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#8f2638", highlightColor: "#e77b8c", darkColor: "#48111c" },
-  { type: "target", number: 8, rackColumn: 3, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#202323", highlightColor: "#777d7a", darkColor: "#050606" },
-  { type: "target", number: 9, rackColumn: 3, rackRow: 2, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09", stripe: true },
-  { type: "target", number: 10, rackColumn: 3, rackRow: 3, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70", stripe: true }
+  { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" }
 ];
+const initialBallSetup = balls.map((ball) => ({ ...ball }));
 const totalTargetCount = balls.filter((ball) => ball.type === "target").length;
 const POINTS_PER_TARGET = 100;
 let score = 0;
@@ -1010,6 +1007,7 @@ function setGameState(state) {
     state === "PAUSED" ? "Resume game" : "Pause game"
   );
   startButton.hidden = state !== "READY";
+  restartButton.hidden = state !== "WIN" && state !== "GAME OVER";
 
   if (state !== "PLAYING") {
     if (powerDragging) {
@@ -1021,18 +1019,20 @@ function setGameState(state) {
   }
 
   if (state === "READY") {
-    overlayKicker.textContent = "G0224 CHAMPIONSHIP";
-    overlayTitle.textContent = "BILLIARDS BANK";
-    overlayMessage.textContent = "Precision. Angles. Control.";
+    overlayKicker.textContent = "LEVEL 1";
+    overlayTitle.textContent = "BILLIARDS BASICS";
+    overlayMessage.textContent =
+      "Pocket all 5 targets in 2 minutes. Use the cushions for simple bank shots.";
   } else if (state === "PAUSED") {
     overlayKicker.textContent = "SESSION PAUSED";
     overlayTitle.textContent = "PAUSED";
     overlayMessage.textContent = "Resume when you are ready to continue.";
     powerHint.textContent = "Game paused";
   } else if (state === "WIN") {
-    overlayKicker.textContent = "CHAMPIONSHIP COMPLETE";
-    overlayTitle.textContent = "YOU WIN";
-    overlayMessage.textContent = `All targets cleared. Final score: ${score}.`;
+    overlayKicker.textContent = "LEVEL 1 COMPLETE";
+    overlayTitle.textContent = "LEVEL COMPLETE";
+    overlayMessage.textContent =
+      `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
   } else if (state === "GAME OVER") {
     overlayKicker.textContent = "TIME EXPIRED";
     overlayTitle.textContent = "GAME OVER";
@@ -1045,11 +1045,26 @@ function setGameState(state) {
   }
 }
 
-function startGame() {
-  if (gameState !== "READY") {
+function resetLevelOne() {
+  balls.splice(0, balls.length, ...initialBallSetup.map((ball) => ({ ...ball })));
+  layoutBalls();
+  hasShot = false;
+  powerDragging = false;
+  powerDragStartX = 0;
+  powerDragStartY = 0;
+  aimState.active = false;
+  aimState.angle = 0;
+  aimState.targetAngle = 0;
+  aimState.pointerDistance = 0;
+  setShotPower(0);
+}
+
+function startLevelOne() {
+  if (gameState !== "READY" && gameState !== "WIN" && gameState !== "GAME OVER") {
     return;
   }
 
+  resetLevelOne();
   remainingSeconds = COUNTDOWN_DURATION_SECONDS;
   score = 0;
   targetsPocketed = 0;
@@ -1103,7 +1118,8 @@ function initialize() {
       aimState.active = false;
     }
   });
-  startButton.addEventListener("click", startGame);
+  startButton.addEventListener("click", startLevelOne);
+  restartButton.addEventListener("click", startLevelOne);
   pauseButton.addEventListener("click", togglePause);
   animationFrameId = window.requestAnimationFrame(render);
 }

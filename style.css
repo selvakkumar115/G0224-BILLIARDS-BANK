@@ -309,10 +309,12 @@ body {
 }
 
 .overlay-copy {
+  max-width: min(82%, 620px);
   margin: clamp(10px, 2vh, 16px) 0 clamp(18px, 3vh, 28px);
   color: #c8d8cf;
   font-size: clamp(0.72rem, 1.8vw, 0.95rem);
   letter-spacing: 0.16em;
+  line-height: 1.5;
   text-transform: uppercase;
 }
 

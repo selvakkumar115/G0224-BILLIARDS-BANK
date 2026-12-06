@@ -23,12 +23,16 @@
           <span class="hud-label">TIME</span>
           <strong id="timerDisplay">02:00</strong>
         </div>
-        <div class="hud-panel hud-score-panel">
+        <div class="hud-panel hud-score-panel" id="scorePanel">
           <span class="hud-label">SCORE</span>
           <strong id="scoreDisplay">0000</strong>
           <span class="target-progress">
             <span class="target-progress-label">TARGETS LEFT</span>
             <strong id="targetCounter" aria-live="polite">5</strong>
+          </span>
+          <span class="target-progress shots-progress" id="shotsProgress" hidden>
+            <span class="target-progress-label">SHOTS LEFT</span>
+            <strong id="shotsDisplay">8</strong>
           </span>
         </div>
       </div>
@@ -83,6 +87,10 @@
         </button>
         <button class="start-button" id="playLevelThreeButton" type="button" hidden>
           <span>PLAY LEVEL 3</span>
+          <span class="start-arrow" aria-hidden="true">&#8594;</span>
+        </button>
+        <button class="start-button" id="playLevelFourButton" type="button" hidden>
+          <span>PLAY LEVEL 4</span>
           <span class="start-arrow" aria-hidden="true">&#8594;</span>
         </button>
       </div>

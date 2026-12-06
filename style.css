@@ -133,6 +133,10 @@ body {
   padding: 4px 8px;
 }
 
+.hud-score-panel.has-shot-limit {
+  min-height: 76px;
+}
+
 .target-progress {
   width: 100%;
   display: flex;

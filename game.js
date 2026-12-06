@@ -23,6 +23,10 @@ const restartButtonLabel = document.getElementById("restartButtonLabel");
 const playLevelTwoButton = document.getElementById("playLevelTwoButton");
 const playLevelOneButton = document.getElementById("playLevelOneButton");
 const playLevelThreeButton = document.getElementById("playLevelThreeButton");
+const playLevelFourButton = document.getElementById("playLevelFourButton");
+const scorePanel = document.getElementById("scorePanel");
+const shotsProgress = document.getElementById("shotsProgress");
+const shotsDisplay = document.getElementById("shotsDisplay");
 
 let canvasWidth = 0;
 let canvasHeight = 0;
@@ -116,6 +120,22 @@ const LEVEL_CONFIGS = {
       { xRatio: 0.52, yRatio: 0.51, amplitudeRatio: 0.025, frequency: 0.62, phase: Math.PI },
       { xRatio: 0.63, yRatio: 0.68, amplitudeRatio: 0.025, frequency: 0.48, phase: Math.PI / 2 }
     ]
+  },
+  4: {
+    title: "PRECISION CHALLENGE",
+    instructions:
+      "Pocket all 6 targets in 1:00. You have only 8 shots—plan each bank carefully.",
+    timerSeconds: 60,
+    allowedShots: 8,
+    targetBalls: [
+      { type: "target", number: 1, layoutX: 0.94, layoutY: 0.12, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, layoutX: 0.94, layoutY: 0.34, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 3, layoutX: 0.94, layoutY: 0.66, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 4, layoutX: 0.94, layoutY: 0.88, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 5, layoutX: 0.72, layoutY: 0.12, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+      { type: "target", number: 6, layoutX: 0.72, layoutY: 0.88, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" }
+    ],
+    obstacles: []
   }
 };
 const balls = [
@@ -128,11 +148,14 @@ const obstacles = [];
 let obstacleElapsedSeconds = 0;
 const LEVEL2_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-2-unlocked";
 const LEVEL3_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-3-unlocked";
+const LEVEL4_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-4-unlocked";
 let level2Unlocked = readLevelTwoUnlock();
 let level3Unlocked = readLevelThreeUnlock();
+let level4Unlocked = readLevelFourUnlock();
 const POINTS_PER_TARGET = 100;
 let score = 0;
 let targetsPocketed = 0;
+let shotsRemaining = 0;
 
 function readLevelTwoUnlock() {
   try {
@@ -148,6 +171,15 @@ function readLevelThreeUnlock() {
     return window.localStorage.getItem(LEVEL3_UNLOCK_STORAGE_KEY) === "true";
   } catch (error) {
     console.warn("Unable to read the Level 3 unlock state from storage.", error);
+    return false;
+  }
+}
+
+function readLevelFourUnlock() {
+  try {
+    return window.localStorage.getItem(LEVEL4_UNLOCK_STORAGE_KEY) === "true";
+  } catch (error) {
+    console.warn("Unable to read the Level 4 unlock state from storage.", error);
     return false;
   }
 }
@@ -168,6 +200,19 @@ function unlockLevelTwo() {
 function unlockLevelThree() {
   if (level3Unlocked) {
     return;
+  }
+
+  function unlockLevelFour() {
+    if (level4Unlocked) {
+      return;
+    }
+
+    level4Unlocked = true;
+    try {
+      window.localStorage.setItem(LEVEL4_UNLOCK_STORAGE_KEY, "true");
+    } catch (error) {
+      console.warn("Unable to save the Level 4 unlock state.", error);
+    }
   }
 
   level3Unlocked = true;
@@ -590,6 +635,8 @@ function awardTargetPoints(ball) {
       unlockLevelTwo();
     } else if (currentLevel === 2) {
       unlockLevelThree();
+    } else if (currentLevel === 3) {
+      unlockLevelFour();
     }
     finishGame("WIN");
   }
@@ -852,6 +899,11 @@ function handlePointerDown(event) {
     return;
   }
 
+  if (currentLevel === 4 && shotsRemaining <= 0) {
+    finishGame("GAME OVER");
+    return;
+  }
+
   if (areBallsMoving()) {
     powerHint.textContent = "Balls are moving - wait before shooting";
     return;
@@ -899,6 +951,10 @@ function handlePointerUp(event) {
     cueBall.vy = Math.sin(aimState.angle) * MAX_SHOT_SPEED * shotPower;
     aimState.active = false;
     hasShot = true;
+    if (currentLevel === 4) {
+      shotsRemaining -= 1;
+      updateShotsDisplay();
+    }
   } else {
     setShotPower(0);
   }
@@ -1235,6 +1291,9 @@ function render(timestamp) {
     updateCountdown(timestamp);
     if (gameState === "PLAYING") {
       updatePhysics(deltaSeconds);
+      if (currentLevel === 4 && shotsRemaining === 0 && !areBallsMoving()) {
+        finishGame("GAME OVER");
+      }
     }
   }
 
@@ -1281,6 +1340,10 @@ function updateTimerDisplay() {
   }
 }
 
+function updateShotsDisplay() {
+  shotsDisplay.textContent = String(shotsRemaining);
+}
+
 function updateCountdown(timestamp) {
   if (gameState !== "PLAYING" || lastTimerTime === null) {
     return;
@@ -1323,6 +1386,11 @@ function setGameState(state) {
     !level2Unlocked || !canChooseLevel || currentLevel === 1;
   playLevelThreeButton.hidden =
     !level3Unlocked || !canChooseLevel || currentLevel === 3;
+  playLevelFourButton.hidden =
+    !level4Unlocked || !canChooseLevel || currentLevel === 4;
+  shotsProgress.hidden = currentLevel !== 4;
+  scorePanel.classList.toggle("has-shot-limit", currentLevel === 4);
+  updateShotsDisplay();
   startButtonLabel.textContent = `START LEVEL ${currentLevel}`;
   if (state === "WIN") {
     restartButtonLabel.textContent = `REPLAY LEVEL ${currentLevel}`;
@@ -1354,10 +1422,12 @@ function setGameState(state) {
     overlayMessage.textContent =
       `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
   } else if (state === "GAME OVER") {
-    overlayKicker.textContent = "TIME EXPIRED";
+    const ranOutOfShots = currentLevel === 4 && shotsRemaining === 0;
+    overlayKicker.textContent = ranOutOfShots ? "SHOT LIMIT REACHED" : "TIME EXPIRED";
     overlayTitle.textContent = "GAME OVER";
-    overlayMessage.textContent =
-      `Time ran out with ${totalTargetCount - targetsPocketed} targets remaining.`;
+    overlayMessage.textContent = ranOutOfShots
+      ? `No shots remain with ${totalTargetCount - targetsPocketed} targets remaining.`
+      : `Time ran out with ${totalTargetCount - targetsPocketed} targets remaining.`;
   } else {
     powerHint.textContent = areBallsMoving()
       ? "Balls are moving - wait before shooting"
@@ -1383,9 +1453,11 @@ function loadLevel(level) {
   resetMovingObstacles();
   score = 0;
   targetsPocketed = 0;
+  shotsRemaining = levelConfig.allowedShots || 0;
   remainingSeconds = levelConfig.timerSeconds;
   scoreDisplay.textContent = "0000";
   targetCounter.textContent = String(totalTargetCount);
+  updateShotsDisplay();
   updateTimerDisplay();
   hasShot = false;
   powerDragging = false;
@@ -1404,6 +1476,7 @@ function selectLevel(level) {
     (gameState !== "READY" && gameState !== "WIN" && gameState !== "GAME OVER") ||
     (level === 2 && !level2Unlocked) ||
     (level === 3 && !level3Unlocked) ||
+    (level === 4 && !level4Unlocked) ||
     !LEVEL_CONFIGS[level]
   ) {
     return;
@@ -1480,6 +1553,7 @@ function initialize() {
   playLevelTwoButton.addEventListener("click", () => selectLevel(2));
   playLevelOneButton.addEventListener("click", () => selectLevel(1));
   playLevelThreeButton.addEventListener("click", () => selectLevel(3));
+  playLevelFourButton.addEventListener("click", () => selectLevel(4));
   pauseButton.addEventListener("click", togglePause);
   animationFrameId = window.requestAnimationFrame(render);
 }

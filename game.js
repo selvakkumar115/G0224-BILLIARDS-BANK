@@ -18,17 +18,20 @@ const powerMeter = document.getElementById("powerMeter");
 const powerFill = document.getElementById("powerFill");
 const powerValue = document.getElementById("powerValue");
 const powerHint = document.getElementById("powerHint");
+const startButtonLabel = document.getElementById("startButtonLabel");
+const restartButtonLabel = document.getElementById("restartButtonLabel");
+const playLevelTwoButton = document.getElementById("playLevelTwoButton");
+const playLevelOneButton = document.getElementById("playLevelOneButton");
 
 let canvasWidth = 0;
 let canvasHeight = 0;
 let animationFrameId = null;
 let gameState = "READY";
-const COUNTDOWN_DURATION_SECONDS = 120;
-let remainingSeconds = COUNTDOWN_DURATION_SECONDS;
 let lastTimerTime = null;
 let lastTimerText = null;
 let lastFrameTime = null;
 let ballsInitialized = false;
+let currentLevel = 1;
 let powerDragging = false;
 let hasShot = false;
 let powerDragStartX = 0;
@@ -46,20 +49,88 @@ const aimState = {
 const ROLLING_FRICTION = 62;
 const BALL_RESTITUTION = 0.96;
 const CUSHION_RESTITUTION = 0.88;
+const OBSTACLE_RESTITUTION = 0.86;
 const STOP_SPEED = 7;
+const cueBallTemplate = {
+  type: "cue",
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  radius: 0,
+  baseColor: "#f8f6ec",
+  highlightColor: "#ffffff",
+  darkColor: "#b9b8b0"
+};
+const LEVEL_CONFIGS = {
+  1: {
+    title: "BILLIARDS BASICS",
+    instructions:
+      "Pocket all 5 targets in 2 minutes. Use the cushions for simple bank shots.",
+    timerSeconds: 120,
+    targetBalls: [
+      { type: "target", number: 1, rackColumn: 0, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, rackColumn: 1, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 3, rackColumn: 1, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 4, rackColumn: 2, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" }
+    ],
+    obstacles: []
+  },
+  2: {
+    title: "MOVING GEOMETRY",
+    instructions:
+      "Pocket all 6 targets. Time your shots and bank around the two moving bumpers.",
+    timerSeconds: 105,
+    targetBalls: [
+      { type: "target", number: 1, layoutX: 0.72, layoutY: 0.29, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
+      { type: "target", number: 2, layoutX: 0.84, layoutY: 0.29, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
+      { type: "target", number: 3, layoutX: 0.72, layoutY: 0.5, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
+      { type: "target", number: 4, layoutX: 0.84, layoutY: 0.5, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
+      { type: "target", number: 5, layoutX: 0.72, layoutY: 0.71, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" },
+      { type: "target", number: 6, layoutX: 0.84, layoutY: 0.71, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#29944d", highlightColor: "#90e5a0", darkColor: "#124c2b" }
+    ],
+    obstacles: [
+      { xRatio: 0.45, yRatio: 0.43, amplitudeRatio: 0.035, frequency: 0.72, phase: 0 },
+      { xRatio: 0.55, yRatio: 0.57, amplitudeRatio: 0.035, frequency: 0.72, phase: Math.PI }
+    ]
+  }
+};
 const balls = [
-  { type: "cue", x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f8f6ec", highlightColor: "#ffffff", darkColor: "#b9b8b0" },
-  { type: "target", number: 1, rackColumn: 0, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#f2c51c", highlightColor: "#fff177", darkColor: "#936d09" },
-  { type: "target", number: 2, rackColumn: 1, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#2466d2", highlightColor: "#80b7ff", darkColor: "#102d70" },
-  { type: "target", number: 3, rackColumn: 1, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#d8322f", highlightColor: "#ff9180", darkColor: "#741717" },
-  { type: "target", number: 4, rackColumn: 2, rackRow: 0, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#773eb5", highlightColor: "#c58cff", darkColor: "#35165d" },
-  { type: "target", number: 5, rackColumn: 2, rackRow: 1, x: 0, y: 0, vx: 0, vy: 0, radius: 0, baseColor: "#e98222", highlightColor: "#ffc276", darkColor: "#82400c" }
+  { ...cueBallTemplate },
+  ...LEVEL_CONFIGS[1].targetBalls.map((ball) => ({ ...ball }))
 ];
-const initialBallSetup = balls.map((ball) => ({ ...ball }));
-const totalTargetCount = balls.filter((ball) => ball.type === "target").length;
+let remainingSeconds = LEVEL_CONFIGS[1].timerSeconds;
+let totalTargetCount = LEVEL_CONFIGS[1].targetBalls.length;
+const obstacles = [];
+let obstacleElapsedSeconds = 0;
+const LEVEL2_UNLOCK_STORAGE_KEY = "g0224-billiards-bank-level-2-unlocked";
+let level2Unlocked = readLevelTwoUnlock();
 const POINTS_PER_TARGET = 100;
 let score = 0;
 let targetsPocketed = 0;
+
+function readLevelTwoUnlock() {
+  try {
+    return window.localStorage.getItem(LEVEL2_UNLOCK_STORAGE_KEY) === "true";
+  } catch (error) {
+    console.warn("Unable to read the Level 2 unlock state from storage.", error);
+    return false;
+  }
+}
+
+function unlockLevelTwo() {
+  if (level2Unlocked) {
+    return;
+  }
+
+  level2Unlocked = true;
+  try {
+    window.localStorage.setItem(LEVEL2_UNLOCK_STORAGE_KEY, "true");
+  } catch (error) {
+    console.warn("Unable to save the Level 2 unlock state.", error);
+  }
+}
 
 function resizeCanvas() {
   const previousPlayArea = ballsInitialized ? getPlayArea() : null;
@@ -79,6 +150,8 @@ function resizeCanvas() {
     layoutBalls();
     ballsInitialized = true;
   }
+
+  updateMovingObstacles(obstacleElapsedSeconds);
 }
 
 function drawBackground() {
@@ -311,6 +384,9 @@ function layoutBalls() {
     if (ball.type === "cue") {
       ball.x = playArea.x + playArea.width * 0.25;
       ball.y = rackCenterY;
+    } else if (Number.isFinite(ball.layoutX) && Number.isFinite(ball.layoutY)) {
+      ball.x = playArea.x + ball.layoutX * playArea.width;
+      ball.y = playArea.y + ball.layoutY * playArea.height;
     } else {
       ball.x = rackStartX + ball.rackColumn * rackSpacing;
       ball.y = rackCenterY + (ball.rackRow - ball.rackColumn / 2) * rackSpacing;
@@ -325,6 +401,46 @@ function layoutBalls() {
 
 function getBallRadius(playArea) {
   return Math.max(5, Math.min(18, playArea.height * 0.042, playArea.width * 0.022));
+}
+
+function resetMovingObstacles() {
+  const obstacleSetup = LEVEL_CONFIGS[currentLevel].obstacles;
+  obstacles.splice(
+    0,
+    obstacles.length,
+    ...obstacleSetup.map((obstacle) => ({
+      ...obstacle,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: balls[0].radius * 1.55
+    }))
+  );
+  obstacleElapsedSeconds = 0;
+  updateMovingObstacles(0);
+}
+
+function updateMovingObstacles(elapsedSeconds) {
+  if (obstacles.length === 0) {
+    return;
+  }
+
+  const playArea = getPlayArea();
+  for (const obstacle of obstacles) {
+    const phase = elapsedSeconds * obstacle.frequency + obstacle.phase;
+    obstacle.x = playArea.x + playArea.width * obstacle.xRatio;
+    obstacle.y =
+      playArea.y +
+      playArea.height *
+        (obstacle.yRatio + Math.sin(phase) * obstacle.amplitudeRatio);
+    obstacle.vx = 0;
+    obstacle.vy =
+      playArea.height *
+      obstacle.amplitudeRatio *
+      obstacle.frequency *
+      Math.cos(phase);
+  }
 }
 
 function resizeBalls(previousPlayArea, nextPlayArea) {
@@ -424,6 +540,9 @@ function awardTargetPoints(ball) {
   targetCounter.textContent = String(Math.max(0, totalTargetCount - targetsPocketed));
 
   if (targetsPocketed >= totalTargetCount && gameState === "PLAYING") {
+    if (currentLevel === 1) {
+      unlockLevelTwo();
+    }
     finishGame("WIN");
   }
 }
@@ -501,9 +620,53 @@ function resolveBallCollisions() {
   }
 }
 
+function resolveObstacleCollisions() {
+  for (const ball of balls) {
+    for (const obstacle of obstacles) {
+      const offsetX = ball.x - obstacle.x;
+      const offsetY = ball.y - obstacle.y;
+      const minimumDistance = ball.radius + obstacle.radius;
+      const distanceSquared = offsetX * offsetX + offsetY * offsetY;
+      if (distanceSquared >= minimumDistance * minimumDistance) {
+        continue;
+      }
+
+      const distance = Math.sqrt(distanceSquared);
+      let normalX;
+      let normalY;
+      if (distance < 0.0001) {
+        const obstacleSpeed = Math.hypot(obstacle.vx, obstacle.vy);
+        normalX = obstacleSpeed > 0 ? -obstacle.vx / obstacleSpeed : 1;
+        normalY = obstacleSpeed > 0 ? -obstacle.vy / obstacleSpeed : 0;
+      } else {
+        normalX = offsetX / distance;
+        normalY = offsetY / distance;
+      }
+
+      const overlap = minimumDistance - distance;
+      ball.x += normalX * overlap;
+      ball.y += normalY * overlap;
+
+      const relativeNormalSpeed =
+        (ball.vx - obstacle.vx) * normalX +
+        (ball.vy - obstacle.vy) * normalY;
+      if (relativeNormalSpeed < 0) {
+        const impulse = -(1 + OBSTACLE_RESTITUTION) * relativeNormalSpeed;
+        ball.vx += impulse * normalX;
+        ball.vy += impulse * normalY;
+      }
+    }
+  }
+}
+
 function updatePhysics(deltaSeconds) {
   if (deltaSeconds <= 0) {
     return;
+  }
+
+  const obstacleStartTime = obstacleElapsedSeconds;
+  if (obstacles.length > 0) {
+    obstacleElapsedSeconds += deltaSeconds;
   }
 
   const playArea = getPlayArea();
@@ -520,6 +683,10 @@ function updatePhysics(deltaSeconds) {
   const stepSeconds = deltaSeconds / substepCount;
 
   for (let step = 0; step < substepCount; step += 1) {
+    if (obstacles.length > 0) {
+      updateMovingObstacles(obstacleStartTime + stepSeconds * (step + 1));
+    }
+
     for (let ballIndex = balls.length - 1; ballIndex >= 0; ballIndex -= 1) {
       const ball = balls[ballIndex];
       ball.x += ball.vx * stepSeconds;
@@ -538,6 +705,7 @@ function updatePhysics(deltaSeconds) {
     }
 
     resolveBallCollisions();
+    resolveObstacleCollisions();
 
     for (const ball of balls) {
       constrainBall(ball, playArea, true, pocketGeometry);
@@ -745,6 +913,7 @@ function getAimEndpoint(cueBall, playArea, directionX, directionY) {
     directionY
   );
   let hitBall = null;
+  let hitObstacle = null;
 
   for (const ball of balls) {
     if (ball === cueBall) {
@@ -771,13 +940,40 @@ function getAimEndpoint(cueBall, playArea, directionX, directionY) {
     if (contactDistance > 0 && contactDistance < endpointDistance) {
       endpointDistance = contactDistance;
       hitBall = ball;
+      hitObstacle = null;
+    }
+  }
+
+  for (const obstacle of obstacles) {
+    const relativeX = obstacle.x - cueBall.x;
+    const relativeY = obstacle.y - cueBall.y;
+    const alongRay = relativeX * directionX + relativeY * directionY;
+    if (alongRay <= 0 || alongRay >= endpointDistance + obstacle.radius + cueBall.radius) {
+      continue;
+    }
+
+    const perpendicularSquared =
+      relativeX * relativeX + relativeY * relativeY - alongRay * alongRay;
+    const combinedRadius = obstacle.radius + cueBall.radius;
+    if (perpendicularSquared > combinedRadius * combinedRadius) {
+      continue;
+    }
+
+    const contactDistance = alongRay - Math.sqrt(
+      combinedRadius * combinedRadius - perpendicularSquared
+    );
+    if (contactDistance > 0 && contactDistance < endpointDistance) {
+      endpointDistance = contactDistance;
+      hitBall = null;
+      hitObstacle = obstacle;
     }
   }
 
   return {
     x: cueBall.x + directionX * endpointDistance,
     y: cueBall.y + directionY * endpointDistance,
-    hitBall
+    hitBall,
+    hitObstacle
   };
 }
 
@@ -814,8 +1010,18 @@ function drawAimGuideline() {
   context.stroke();
 
   context.beginPath();
-  context.arc(endpoint.x, endpoint.y, endpoint.hitBall ? 5 : 4, 0, Math.PI * 2);
-  context.fillStyle = endpoint.hitBall ? "#e5cb83" : "#f7f0d7";
+  context.arc(
+    endpoint.x,
+    endpoint.y,
+    endpoint.hitObstacle ? 6 : endpoint.hitBall ? 5 : 4,
+    0,
+    Math.PI * 2
+  );
+  context.fillStyle = endpoint.hitObstacle
+    ? "#ed9a55"
+    : endpoint.hitBall
+      ? "#e5cb83"
+      : "#f7f0d7";
   context.fill();
   context.strokeStyle = "rgba(10, 31, 22, 0.88)";
   context.lineWidth = 1.5;
@@ -923,6 +1129,47 @@ function drawBall(ball) {
   context.restore();
 }
 
+function drawMovingObstacles() {
+  for (const obstacle of obstacles) {
+    const gradient = context.createRadialGradient(
+      obstacle.x - obstacle.radius * 0.35,
+      obstacle.y - obstacle.radius * 0.42,
+      obstacle.radius * 0.08,
+      obstacle.x,
+      obstacle.y,
+      obstacle.radius
+    );
+    gradient.addColorStop(0, "#ffe4a3");
+    gradient.addColorStop(0.3, "#e39a4e");
+    gradient.addColorStop(1, "#633b21");
+
+    context.save();
+    context.shadowColor = "rgba(0, 0, 0, 0.65)";
+    context.shadowBlur = obstacle.radius * 0.65;
+    context.shadowOffsetY = obstacle.radius * 0.2;
+    context.beginPath();
+    context.arc(obstacle.x, obstacle.y, obstacle.radius, 0, Math.PI * 2);
+    context.fillStyle = gradient;
+    context.fill();
+    context.lineWidth = Math.max(1.5, obstacle.radius * 0.1);
+    context.strokeStyle = "rgba(255, 235, 181, 0.82)";
+    context.stroke();
+
+    context.beginPath();
+    context.arc(
+      obstacle.x,
+      obstacle.y,
+      obstacle.radius * 0.68,
+      -Math.PI * 0.78,
+      Math.PI * 0.78
+    );
+    context.lineWidth = Math.max(1, obstacle.radius * 0.08);
+    context.strokeStyle = "rgba(86, 45, 22, 0.78)";
+    context.stroke();
+    context.restore();
+  }
+}
+
 function drawBalls() {
   for (const ball of balls) {
     drawBall(ball);
@@ -947,17 +1194,22 @@ function render(timestamp) {
 
   drawBackground();
   drawFrame();
+  drawMovingObstacles();
   drawBalls();
   drawAimGuideline();
   if (gameState === "PLAYING" && !powerDragging) {
     if (hasShot) {
       powerHint.textContent = areBallsMoving()
-        ? "Shot taken - wait for the balls to stop"
+        ? currentLevel === 2
+          ? "Shot taken - wait for the balls and bumpers"
+          : "Shot taken - wait for the balls to stop"
         : "Balls stopped - aim for your next shot";
     } else {
       powerHint.textContent = areBallsMoving()
         ? "Balls are moving - wait before shooting"
-        : "Aim, drag to set power, then release to shoot";
+        : currentLevel === 2
+          ? "Time your bank shot around the moving bumpers"
+          : "Aim, drag to set power, then release to shoot";
     }
   }
   animationFrameId = window.requestAnimationFrame(render);
@@ -992,8 +1244,11 @@ function updateCountdown(timestamp) {
 
 function setGameState(state) {
   gameState = state;
+  const levelConfig = LEVEL_CONFIGS[currentLevel];
+  const canChooseLevel = state === "READY" || state === "WIN" || state === "GAME OVER";
   statusBadge.textContent = state;
   statusBadge.dataset.state = state.toLowerCase().replace(" ", "-");
+  levelDisplay.textContent = String(currentLevel).padStart(2, "0");
   if (state !== "PLAYING") {
     lastTimerTime = null;
   }
@@ -1008,6 +1263,16 @@ function setGameState(state) {
   );
   startButton.hidden = state !== "READY";
   restartButton.hidden = state !== "WIN" && state !== "GAME OVER";
+  playLevelTwoButton.hidden =
+    !level2Unlocked || !canChooseLevel || currentLevel !== 1;
+  playLevelOneButton.hidden =
+    !level2Unlocked || !canChooseLevel || currentLevel !== 2;
+  startButtonLabel.textContent = `START LEVEL ${currentLevel}`;
+  if (state === "WIN") {
+    restartButtonLabel.textContent = `REPLAY LEVEL ${currentLevel}`;
+  } else if (state === "GAME OVER") {
+    restartButtonLabel.textContent = `RETRY LEVEL ${currentLevel}`;
+  }
 
   if (state !== "PLAYING") {
     if (powerDragging) {
@@ -1019,18 +1284,18 @@ function setGameState(state) {
   }
 
   if (state === "READY") {
-    overlayKicker.textContent = "LEVEL 1";
-    overlayTitle.textContent = "BILLIARDS BASICS";
-    overlayMessage.textContent =
-      "Pocket all 5 targets in 2 minutes. Use the cushions for simple bank shots.";
+    overlayKicker.textContent = `LEVEL 0${currentLevel} BRIEFING`;
+    overlayTitle.textContent = levelConfig.title;
+    overlayMessage.textContent = levelConfig.instructions;
   } else if (state === "PAUSED") {
     overlayKicker.textContent = "SESSION PAUSED";
     overlayTitle.textContent = "PAUSED";
     overlayMessage.textContent = "Resume when you are ready to continue.";
     powerHint.textContent = "Game paused";
   } else if (state === "WIN") {
-    overlayKicker.textContent = "LEVEL 1 COMPLETE";
-    overlayTitle.textContent = "LEVEL COMPLETE";
+    overlayKicker.textContent = `LEVEL ${currentLevel} COMPLETE`;
+    overlayTitle.textContent =
+      currentLevel === 1 ? "LEVEL COMPLETE" : "LEVEL 2 COMPLETE";
     overlayMessage.textContent =
       `All ${totalTargetCount} targets pocketed. Final score: ${score}.`;
   } else if (state === "GAME OVER") {
@@ -1041,13 +1306,30 @@ function setGameState(state) {
   } else {
     powerHint.textContent = areBallsMoving()
       ? "Balls are moving - wait before shooting"
-      : "Aim, drag to set power, then release to shoot";
+      : currentLevel === 2
+        ? "Time your bank shot around the moving bumpers"
+        : "Aim, drag to set power, then release to shoot";
   }
 }
 
-function resetLevelOne() {
-  balls.splice(0, balls.length, ...initialBallSetup.map((ball) => ({ ...ball })));
+function loadLevel(level) {
+  currentLevel = level;
+  const levelConfig = LEVEL_CONFIGS[currentLevel];
+  balls.splice(
+    0,
+    balls.length,
+    { ...cueBallTemplate },
+    ...levelConfig.targetBalls.map((ball) => ({ ...ball }))
+  );
+  totalTargetCount = levelConfig.targetBalls.length;
   layoutBalls();
+  resetMovingObstacles();
+  score = 0;
+  targetsPocketed = 0;
+  remainingSeconds = levelConfig.timerSeconds;
+  scoreDisplay.textContent = "0000";
+  targetCounter.textContent = String(totalTargetCount);
+  updateTimerDisplay();
   hasShot = false;
   powerDragging = false;
   powerDragStartX = 0;
@@ -1057,24 +1339,41 @@ function resetLevelOne() {
   aimState.targetAngle = 0;
   aimState.pointerDistance = 0;
   setShotPower(0);
+  levelDisplay.textContent = String(currentLevel).padStart(2, "0");
 }
 
-function startLevelOne() {
-  if (gameState !== "READY" && gameState !== "WIN" && gameState !== "GAME OVER") {
+function selectLevel(level) {
+  if (
+    (gameState !== "READY" && gameState !== "WIN" && gameState !== "GAME OVER") ||
+    (level === 2 && !level2Unlocked) ||
+    !LEVEL_CONFIGS[level]
+  ) {
     return;
   }
 
-  resetLevelOne();
-  remainingSeconds = COUNTDOWN_DURATION_SECONDS;
-  score = 0;
-  targetsPocketed = 0;
-  levelDisplay.textContent = "01";
-  scoreDisplay.textContent = "0000";
-  targetCounter.textContent = String(totalTargetCount);
+  loadLevel(level);
+  updateTimerDisplay();
+  setGameState("READY");
+}
+
+function beginCurrentLevel() {
+  loadLevel(currentLevel);
   startButton.setAttribute("aria-pressed", "true");
   updateTimerDisplay();
   lastTimerTime = performance.now();
   setGameState("PLAYING");
+}
+
+function startSelectedLevel() {
+  if (gameState === "READY") {
+    beginCurrentLevel();
+  }
+}
+
+function restartSelectedLevel() {
+  if (gameState === "WIN" || gameState === "GAME OVER") {
+    beginCurrentLevel();
+  }
 }
 
 function togglePause() {
@@ -1118,8 +1417,10 @@ function initialize() {
       aimState.active = false;
     }
   });
-  startButton.addEventListener("click", startLevelOne);
-  restartButton.addEventListener("click", startLevelOne);
+  startButton.addEventListener("click", startSelectedLevel);
+  restartButton.addEventListener("click", restartSelectedLevel);
+  playLevelTwoButton.addEventListener("click", () => selectLevel(2));
+  playLevelOneButton.addEventListener("click", () => selectLevel(1));
   pauseButton.addEventListener("click", togglePause);
   animationFrameId = window.requestAnimationFrame(render);
 }

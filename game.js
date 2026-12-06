@@ -17,6 +17,12 @@ let elapsedSeconds = 0;
 let lastTimerSecond = null;
 let lastFrameTime = null;
 let ballsInitialized = false;
+const aimState = {
+  active: false,
+  angle: 0,
+  targetAngle: 0,
+  pointerDistance: 0
+};
 const ROLLING_FRICTION = 62;
 const BALL_RESTITUTION = 0.96;
 const CUSHION_RESTITUTION = 0.88;
@@ -407,6 +413,182 @@ function updatePhysics(deltaSeconds) {
   }
 }
 
+function updateAim(event) {
+  if (!gameStarted) {
+    return;
+  }
+
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return;
+  }
+
+  const playArea = getPlayArea();
+  const cueBall = balls[0];
+  const pointerX = (event.clientX - rect.left) * (canvasWidth / rect.width);
+  const pointerY = (event.clientY - rect.top) * (canvasHeight / rect.height);
+  const boundedX = Math.max(
+    playArea.x + cueBall.radius,
+    Math.min(playArea.x + playArea.width - cueBall.radius, pointerX)
+  );
+  const boundedY = Math.max(
+    playArea.y + cueBall.radius,
+    Math.min(playArea.y + playArea.height - cueBall.radius, pointerY)
+  );
+  const offsetX = boundedX - cueBall.x;
+  const offsetY = boundedY - cueBall.y;
+  const distance = Math.hypot(offsetX, offsetY);
+
+  if (distance < cueBall.radius * 1.5) {
+    return;
+  }
+
+  aimState.targetAngle = Math.atan2(offsetY, offsetX);
+  aimState.pointerDistance = distance;
+  if (!aimState.active) {
+    aimState.angle = aimState.targetAngle;
+  }
+  aimState.active = true;
+}
+
+function updateAimSmoothing(deltaSeconds) {
+  if (!aimState.active || deltaSeconds <= 0) {
+    return;
+  }
+
+  const angleDifference = Math.atan2(
+    Math.sin(aimState.targetAngle - aimState.angle),
+    Math.cos(aimState.targetAngle - aimState.angle)
+  );
+  aimState.angle += angleDifference * (1 - Math.exp(-16 * deltaSeconds));
+}
+
+function getAimBoundaryDistance(cueBall, playArea, directionX, directionY) {
+  const left = playArea.x + cueBall.radius;
+  const right = playArea.x + playArea.width - cueBall.radius;
+  const top = playArea.y + cueBall.radius;
+  const bottom = playArea.y + playArea.height - cueBall.radius;
+  let distanceToBoundary = Infinity;
+
+  if (directionX > 0) {
+    distanceToBoundary = Math.min(distanceToBoundary, (right - cueBall.x) / directionX);
+  } else if (directionX < 0) {
+    distanceToBoundary = Math.min(distanceToBoundary, (left - cueBall.x) / directionX);
+  }
+
+  if (directionY > 0) {
+    distanceToBoundary = Math.min(distanceToBoundary, (bottom - cueBall.y) / directionY);
+  } else if (directionY < 0) {
+    distanceToBoundary = Math.min(distanceToBoundary, (top - cueBall.y) / directionY);
+  }
+
+  return Math.max(0, distanceToBoundary);
+}
+
+function getAimEndpoint(cueBall, playArea, directionX, directionY) {
+  let endpointDistance = getAimBoundaryDistance(
+    cueBall,
+    playArea,
+    directionX,
+    directionY
+  );
+  let hitBall = null;
+
+  for (const ball of balls) {
+    if (ball === cueBall) {
+      continue;
+    }
+
+    const relativeX = ball.x - cueBall.x;
+    const relativeY = ball.y - cueBall.y;
+    const alongRay = relativeX * directionX + relativeY * directionY;
+    if (alongRay <= 0 || alongRay >= endpointDistance + ball.radius + cueBall.radius) {
+      continue;
+    }
+
+    const perpendicularSquared =
+      relativeX * relativeX + relativeY * relativeY - alongRay * alongRay;
+    const combinedRadius = ball.radius + cueBall.radius;
+    if (perpendicularSquared > combinedRadius * combinedRadius) {
+      continue;
+    }
+
+    const contactDistance = alongRay - Math.sqrt(
+      combinedRadius * combinedRadius - perpendicularSquared
+    );
+    if (contactDistance > 0 && contactDistance < endpointDistance) {
+      endpointDistance = contactDistance;
+      hitBall = ball;
+    }
+  }
+
+  return {
+    x: cueBall.x + directionX * endpointDistance,
+    y: cueBall.y + directionY * endpointDistance,
+    hitBall
+  };
+}
+
+function drawAimGuideline() {
+  if (!gameStarted || !aimState.active) {
+    return;
+  }
+
+  const cueBall = balls[0];
+  const playArea = getPlayArea();
+  const directionX = Math.cos(aimState.angle);
+  const directionY = Math.sin(aimState.angle);
+  const endpoint = getAimEndpoint(cueBall, playArea, directionX, directionY);
+  const startX = cueBall.x + directionX * cueBall.radius * 1.2;
+  const startY = cueBall.y + directionY * cueBall.radius * 1.2;
+
+  context.save();
+  context.lineCap = "round";
+  context.setLineDash([9, 7]);
+  context.lineWidth = 2;
+  context.strokeStyle = "rgba(255, 244, 194, 0.9)";
+  context.shadowColor = "rgba(255, 223, 142, 0.55)";
+  context.shadowBlur = 7;
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.lineTo(endpoint.x, endpoint.y);
+  context.stroke();
+  context.setLineDash([]);
+
+  context.beginPath();
+  context.arc(cueBall.x, cueBall.y, cueBall.radius + 5, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(255, 244, 194, 0.58)";
+  context.lineWidth = 1.5;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(endpoint.x, endpoint.y, endpoint.hitBall ? 5 : 4, 0, Math.PI * 2);
+  context.fillStyle = endpoint.hitBall ? "#e5cb83" : "#f7f0d7";
+  context.fill();
+  context.strokeStyle = "rgba(10, 31, 22, 0.88)";
+  context.lineWidth = 1.5;
+  context.stroke();
+
+  const pointerDistance = Math.min(
+    aimState.pointerDistance,
+    getAimBoundaryDistance(cueBall, playArea, directionX, directionY)
+  );
+  const pointerX = cueBall.x + directionX * pointerDistance;
+  const pointerY = cueBall.y + directionY * pointerDistance;
+  context.beginPath();
+  context.arc(pointerX, pointerY, 8, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(255, 244, 194, 0.9)";
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(pointerX - 12, pointerY);
+  context.lineTo(pointerX + 12, pointerY);
+  context.moveTo(pointerX, pointerY - 12);
+  context.lineTo(pointerX, pointerY + 12);
+  context.stroke();
+  context.restore();
+}
+
 function drawBall(ball) {
   const { x, y, radius } = ball;
 
@@ -496,14 +678,18 @@ function drawBalls() {
 }
 
 function render(timestamp) {
+  let deltaSeconds = 0;
   if (lastFrameTime !== null) {
-    updatePhysics(Math.min((timestamp - lastFrameTime) / 1000, 0.05));
+    deltaSeconds = Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+    updatePhysics(deltaSeconds);
   }
   lastFrameTime = timestamp;
+  updateAimSmoothing(deltaSeconds);
 
   drawBackground();
   drawFrame();
   drawBalls();
+  drawAimGuideline();
   if (gameStarted) {
     const elapsedWholeSeconds = Math.floor((timestamp - lastTimerSecond) / 1000);
     if (elapsedWholeSeconds >= 1) {
@@ -545,6 +731,10 @@ function initialize() {
 
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
+  canvas.addEventListener("pointermove", updateAim);
+  canvas.addEventListener("pointerleave", () => {
+    aimState.active = false;
+  });
   startButton.addEventListener("click", startGame);
   animationFrameId = window.requestAnimationFrame(render);
 }
